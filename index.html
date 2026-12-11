@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Budget Crisis</title>
+  <meta name="theme-color" content="#f6f5f2" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#121214" media="(prefers-color-scheme: dark)">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body data-view="home">
+
+  <!-- ===== Sign in ===== -->
+  <section id="gate" class="login" hidden>
+    <div class="login-card">
+      <img src="icons/icon-192.png" alt="" class="login-logo">
+      <h1>Budget Crisis</h1>
+      <p class="muted">Your data is kept in a file in Google Drive. Sign in with the Google account that has it.</p>
+      <button id="gateBtn" class="btn primary">Continue with Google</button>
+    </div>
+  </section>
+
+  <!-- ===== First time: make or open the file ===== -->
+  <section id="onboard" class="login" hidden>
+    <div class="login-card">
+      <h1>Set up Budget Crisis</h1>
+      <div class="choice">
+        <h2>Starting fresh? (Matt)</h2>
+        <p class="muted small">Creates "Budget Crisis data.json" in your Drive. You can import your old sheet right after.</p>
+        <div class="two">
+          <label>Matt's closing day <input id="setMattDay" type="number" min="1" max="31" inputmode="numeric" placeholder="e.g. 22"></label>
+          <label>Taylor's closing day <input id="setTaylorDay" type="number" min="1" max="31" inputmode="numeric" placeholder="e.g. 25"></label>
+        </div>
+        <label>Joint income per cycle <input id="setIncome" inputmode="decimal" placeholder="$0.00" autocomplete="off"></label>
+        <label>Share it with (optional) <input id="shareEmail" type="email" placeholder="Taylor's Google email" autocomplete="off"></label>
+        <button id="createBtn" class="btn primary">Start a new Budget Crisis file</button>
+      </div>
+      <div class="choice">
+        <h2>Someone shared it with you? (Taylor)</h2>
+        <p class="muted small">Pick "Budget Crisis data.json" from your Drive. You only do this once.</p>
+        <button id="openSharedBtn" class="btn">Open the file shared with me</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== First time: who are you ===== -->
+  <section id="who" class="login" hidden>
+    <div class="login-card">
+      <h1>Which one are you?</h1>
+      <p class="muted small">Linking <b id="whoEmail"></b> to a name. This is asked once.</p>
+      <div id="whoButtons" class="row-btns"></div>
+    </div>
+  </section>
+
+  <!-- ===== Problems ===== -->
+  <section id="notice" class="login" hidden>
+    <div class="login-card"><h1>Budget Crisis</h1><p id="noticeText"></p>
+      <button class="btn" onclick="location.reload()">Try again</button></div>
+  </section>
+
+  <!-- ===== App ===== -->
+  <div id="app" hidden>
+    <header class="topbar">
+      <div class="brand">Budget Crisis</div>
+      <nav class="tabs-top">
+        <button data-go="home">Overview</button>
+        <button data-go="manage">Manage</button>
+      </nav>
+      <div class="cycle-nav">
+        <button id="prevCycle" class="icon-btn" aria-label="Previous cycle">‹</button>
+        <button id="cycleLabel" class="cycle-label" title="Jump to current cycle"></button>
+        <button id="nextCycle" class="icon-btn" aria-label="Next cycle">›</button>
+        <button id="refresh" class="icon-btn" aria-label="Refresh">↻</button>
+      </div>
+    </header>
+
+    <div id="syncBanner" class="sync-banner" hidden>
+      <span id="syncText">Showing what was saved on this phone.</span>
+      <button id="syncBtn" class="btn small primary">Continue with Google</button>
+    </div>
+    <main class="main">
+      <div class="overview">
+        <!-- Dashboard -->
+        <section id="dash" class="col">
+          <div id="reminders"></div>
+
+          <div class="card">
+            <div class="card-head"><h2>Owed back</h2><span class="muted small">from the joint account</span></div>
+            <div id="owed" class="owed-grid"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><h2 id="cycleTitle">This cycle</h2><span id="cycleRange" class="muted small"></span></div>
+            <div id="summary"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><h2>Cost the most</h2><span class="muted small">share of cycle spending</span></div>
+            <ol id="biggest" class="biggest"></ol>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><h2>By category</h2></div>
+            <div id="cats" class="cats"></div>
+          </div>
+        </section>
+
+        <!-- Entries -->
+        <section id="entries" class="col">
+          <div class="card entries-card">
+            <div class="card-head"><h2>Entries</h2><span id="entryCount" class="muted small"></span></div>
+            <div class="filters">
+              <div id="chips" class="chips"></div>
+              <input id="search" type="search" placeholder="Search" aria-label="Search entries">
+            </div>
+            <div id="list" class="list"></div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Manage -->
+      <section id="manage" class="manage">
+        <div class="card">
+          <div class="card-head"><h2>Transfers</h2><span class="muted small">joint → person</span></div>
+          <div id="transfers" class="simple-list"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h2>Recurring bills</h2><button id="addRecurring" class="btn small">Add</button></div>
+          <p class="muted small">Entered automatically on their day each cycle.</p>
+          <div id="recurringList" class="simple-list"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h2>Settings</h2></div>
+          <form id="settingsForm" class="form-grid">
+            <label>Joint income per cycle <input name="cycle_income" inputmode="decimal" required></label>
+            <label>Cycle starts on day <input name="cycle_start_day" type="number" min="1" max="28" required></label>
+            <label>Matt's closing day <input name="matt_closing_day" type="number" min="1" max="31" required></label>
+            <label>Taylor's closing day <input name="taylor_closing_day" type="number" min="1" max="31" required></label>
+            <label>Remind this many days before closing <input name="reminder_days" type="number" min="0" max="28" required></label>
+            <button class="btn primary" type="submit">Save settings</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h2>Your data</h2></div>
+          <p class="muted small" id="backupStatus"></p>
+          <div class="row-btns">
+            <button id="importBtn" class="btn">Import from CSV</button>
+            <button id="backupDrive" class="btn">Save a spreadsheet copy to Drive</button>
+            <input id="importFile" type="file" accept=".csv,text/csv" hidden>
+            <button id="exportCsv" class="btn">Download this cycle (CSV)</button>
+          </div>
+          <p id="copyLink" class="small"></p>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h2>Account</h2></div>
+          <p class="muted" id="whoami"></p>
+          <div class="row-btns">
+            <button id="signOut" class="btn">Sign out</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <button id="fab" class="fab" aria-label="Add purchase">+</button>
+
+    <nav class="tabs-bottom">
+      <button data-go="home"><span>◐</span>Overview</button>
+      <button data-go="entries"><span>≡</span>Entries</button>
+      <button data-go="manage"><span>⚙</span>Manage</button>
+    </nav>
+  </div>
+
+  <!-- ===== Purchase form ===== -->
+  <dialog id="entryDialog" class="sheet">
+    <form id="entryForm" method="dialog">
+      <div class="sheet-head">
+        <h2 id="entryTitle">Add purchase</h2>
+        <button type="button" class="icon-btn" data-close aria-label="Close">✕</button>
+      </div>
+      <p id="lockedNote" class="note" hidden></p>
+      <label class="amount-field">
+        <span>Amount</span>
+        <div class="amount-wrap"><span>$</span><input id="fAmount" inputmode="decimal" autocomplete="off" placeholder="0.00" required></div>
+      </label>
+      <label class="check"><input id="fRefund" type="checkbox"> Refund / return</label>
+      <label>What <input id="fDesc" list="descList" autocomplete="off" required placeholder="Store or item"></label>
+      <datalist id="descList"></datalist>
+      <fieldset class="seg" id="fPayer">
+        <legend>Who paid</legend>
+        <label><input type="radio" name="payer" value="Matt"><span>Matt</span></label>
+        <label><input type="radio" name="payer" value="Taylor"><span>Taylor</span></label>
+        <label><input type="radio" name="payer" value="Joint"><span>Joint</span></label>
+      </fieldset>
+      <div class="two">
+        <label>Category <select id="fCat"></select></label>
+        <label>Date <input id="fDate" type="date" required></label>
+      </div>
+      <label>Notes <input id="fNotes" autocomplete="off" placeholder="Optional"></label>
+      <div class="sheet-actions">
+        <button type="button" id="fDelete" class="btn danger" hidden>Delete</button>
+        <span class="grow"></span>
+        <button type="button" class="btn" data-close>Cancel</button>
+        <button type="submit" class="btn primary" id="fSave">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- ===== Recurring form ===== -->
+  <dialog id="recDialog" class="sheet">
+    <form id="recForm" method="dialog">
+      <div class="sheet-head">
+        <h2 id="recTitle">Recurring bill</h2>
+        <button type="button" class="icon-btn" data-close aria-label="Close">✕</button>
+      </div>
+      <label>What <input id="rDesc" required></label>
+      <div class="two">
+        <label>Amount <input id="rAmount" inputmode="decimal" required></label>
+        <label>Day of month <input id="rDay" type="number" min="1" max="31" required></label>
+      </div>
+      <fieldset class="seg" id="rPayer">
+        <legend>Who pays</legend>
+        <label><input type="radio" name="rpayer" value="Matt"><span>Matt</span></label>
+        <label><input type="radio" name="rpayer" value="Taylor"><span>Taylor</span></label>
+        <label><input type="radio" name="rpayer" value="Joint"><span>Joint</span></label>
+      </fieldset>
+      <div class="two">
+        <label>Category <select id="rCat"></select></label>
+        <label class="check"><input id="rActive" type="checkbox" checked> Active</label>
+      </div>
+      <div class="sheet-actions">
+        <button type="button" id="rDelete" class="btn danger" hidden>Delete</button>
+        <span class="grow"></span>
+        <button type="button" class="btn" data-close>Cancel</button>
+        <button type="submit" class="btn primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- ===== Confirm ===== -->
+  <dialog id="confirmDialog" class="sheet small-sheet">
+    <form method="dialog">
+      <h2 id="confirmTitle"></h2>
+      <p id="confirmText" class="muted"></p>
+      <div class="sheet-actions">
+        <span class="grow"></span>
+        <button value="no" class="btn">Cancel</button>
+        <button value="yes" class="btn primary" id="confirmYes">OK</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <script src="config.js"></script>
+  <script src="https://accounts.google.com/gsi/client" async></script>
+  <script src="app.js"></script>
+</body>
+</html>

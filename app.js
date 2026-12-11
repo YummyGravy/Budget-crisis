@@ -1,0 +1,1004 @@
+/* Budget Crisis — household purchase & reimbursement tracker */
+(() => {
+'use strict';
+
+// ---------- Constants ----------
+const PEOPLE = ['Matt', 'Taylor'];
+const PAYERS = ['Matt', 'Taylor', 'Joint'];
+const CATEGORIES = ['Groceries', 'Dining', 'Gas & Auto', 'Travel', 'Home', 'Bills', 'Loans', 'Kids', 'Shopping', 'Fun', 'Misc'];
+const CATEGORY_RULES = [
+  ['Groceries', ['grocery', 'market', 'trader joe', 'publix', 'aldi', 'costco', 'whole foods', 'kroger', 'safeway', 'stop & shop']],
+  ['Dining', ['breakfast', 'lunch', 'dinner', 'mcdonald', 'chick-fil-a', 'pizza', 'deli', 'dunkin', 'starbucks', 'restaurant', 'cafe', 'burger', 'taco']],
+  ['Gas & Auto', ['gas', 'fuel', 'oil change', 'car wash', 'tires', 'auto', 'mechanic']],
+  ['Travel', ['rental car', 'parking', 'hotel', 'flight', 'airbnb', 'toll', 'uber', 'lyft']],
+  ['Home', ['mortgage', 'rent', 'home depot', 'lowe', 'hardware', 'repair']],
+  ['Bills', ['netflix', 'spotify', 'hulu', 'electric', 'cell phone', 'phone bill', 'water bill', 'insurance', 'internet', 'comcast', 'verizon']],
+  ['Loans', ['loan']],
+  ['Kids', ['childcare', 'daycare', '529', 'diaper', 'school']],
+  ['Shopping', ['amazon', 'walmart', 'target', 'best buy']],
+  ['Fun', ['movie', 'concert', 'game', 'liquor', 'wine', 'brewery']],
+];
+
+// ---------- Setup ----------
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+
+const state = {
+  me: null, email: '', settings: null, data: null, fileId: null, version: null, owner: null, sync: 'ok',
+  cycleStart: null,          // ISO date of selected cycle start
+  purchases: [],             // selected cycle
+  open: [],                  // all unsettled Matt/Taylor purchases
+  transfers: [], recurring: [],
+  catMemory: new Map(),      // description (lower) → last category
+  descriptions: [],
+  filter: 'All', search: '',
+  editing: null, editingRec: null, catTouched: false,
+};
+
+// ---------- Date helpers (all ISO yyyy-mm-dd, local time) ----------
+const pad = n => String(n).padStart(2, '0');
+const toISO = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const todayISO = () => toISO(new Date());
+const parts = iso => iso.split('-').map(Number);
+const fromISO = iso => { const [y, m, d] = parts(iso); return new Date(y, m - 1, d); };
+const daysIn = (y, m) => new Date(y, m, 0).getDate(); // m is 1-12
+const safeISO = (y, m, d) => { // m may overflow
+  const base = new Date(y, m - 1, 1); const yy = base.getFullYear(), mm = base.getMonth() + 1;
+  return `${yy}-${pad(mm)}-${pad(Math.min(d, daysIn(yy, mm)))}`;
+};
+const addDays = (iso, n) => { const d = fromISO(iso); d.setDate(d.getDate() + n); return toISO(d); };
+const addMonths = (iso, n) => { const [y, m, d] = parts(iso); return safeISO(y, m + n, d); };
+const daysBetween = (a, b) => Math.round((fromISO(b) - fromISO(a)) / 86400000);
+function cycleStartFor(iso) {
+  const sd = state.settings?.cycle_start_day ?? 23;
+  const [y, m, d] = parts(iso);
+  return d >= sd ? safeISO(y, m, sd) : safeISO(y, m - 1, sd);
+}
+const cycleEnd = start => addDays(addMonths(start, 1), -1);
+function nextClosing(day, from = todayISO()) {
+  const [y, m] = parts(from);
+  const thisMonth = safeISO(y, m, day);
+  return thisMonth >= from ? thisMonth : safeISO(y, m + 1, day);
+}
+// Due date of a recurring bill inside the cycle starting at cs
+function recurringDue(r, cs) {
+  const sd = state.settings.cycle_start_day; const [y, m] = parts(cs);
+  return r.day_of_month >= sd ? safeISO(y, m, r.day_of_month) : safeISO(y, m + 1, r.day_of_month);
+}
+const fmtDate = (iso, opts = { month: 'short', day: 'numeric' }) => fromISO(iso).toLocaleDateString('en-US', opts);
+
+// ---------- Money ----------
+const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+const usd0 = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
+const money = n => usd.format(n);
+const round2 = n => Math.round(n * 100) / 100;
+const sum = arr => round2(arr.reduce((a, p) => a + Number(p.amount), 0));
+function parseMoney(s) {
+  const n = Number(String(s).replace(/[$,\s]/g, ''));
+  return Number.isFinite(n) ? round2(n) : NaN;
+}
+
+// ---------- Misc helpers ----------
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function toast(msg, err = false) {
+  const t = $('#toast'); t.textContent = msg; t.className = 'toast' + (err ? ' err' : ''); t.hidden = false;
+  clearTimeout(toast._t); toast._t = setTimeout(() => (t.hidden = true), err ? 5000 : 2600);
+}
+function friendlyError(e) {
+  const m = e?.message || String(e);
+  if (/Failed to fetch|NetworkError/i.test(m)) return 'No connection. Check your signal and try again.';
+  return m;
+}
+function guessCategory(desc) {
+  const l = desc.trim().toLowerCase();
+  if (!l) return null;
+  if (state.catMemory.has(l)) return state.catMemory.get(l);
+  for (const [cat, keys] of CATEGORY_RULES) if (keys.some(k => l.includes(k))) return cat;
+  return null;
+}
+function confirmBox(title, text, okLabel = 'OK') {
+  const d = $('#confirmDialog');
+  $('#confirmTitle').textContent = title; $('#confirmText').textContent = text; $('#confirmYes').textContent = okLabel;
+  d.returnValue = ''; d.showModal();
+  return new Promise(res => d.addEventListener('close', () => res(d.returnValue === 'yes'), { once: true }));
+}
+function debounce(fn, ms) { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; }
+
+// =====================================================================
+// Google Drive storage: all data lives in one JSON file in Drive
+// =====================================================================
+const CFG = window.BUDGET_CONFIG || {};
+const SCOPE = 'https://www.googleapis.com/auth/drive.file';
+const FILE_NAME = 'Budget Crisis data.json';
+const DRIVE = 'https://www.googleapis.com/drive/v3';
+const UPLOAD = 'https://www.googleapis.com/upload/drive/v3';
+const LS = { token: 'bc_token', file: 'bc_file', email: 'bc_email', cache: 'bc_cache' };
+const store = {
+  get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+  del(k) { try { localStorage.removeItem(k); } catch {} },
+};
+const needsTap = msg => Object.assign(new Error(msg || 'Tap "Continue with Google" to sync.'), { needsTap: true });
+
+// ---------- Sign-in (Google Identity Services) ----------
+let tokenClient = null, tokenWaiters = [];
+function tokenValid() { const t = store.get(LS.token); return t && t.exp > Date.now() + 60000 ? t.access : null; }
+function initAuth() {
+  const settle = (fn) => { const w = tokenWaiters; tokenWaiters = []; w.forEach(fn); };
+  tokenClient = google.accounts.oauth2.initTokenClient({
+    client_id: CFG.googleClientId, scope: SCOPE,
+    callback: resp => {
+      if (resp.error) return settle(w => w.reject(new Error(resp.error_description || resp.error)));
+      store.set(LS.token, { access: resp.access_token, exp: Date.now() + (Number(resp.expires_in) || 3600) * 1000 });
+      settle(w => w.resolve(resp.access_token));
+    },
+    error_callback: err => settle(w => w.reject(new Error(
+      err?.type === 'popup_closed' ? 'Sign-in was closed before it finished.' :
+      err?.type === 'popup_failed_to_open' ? 'Chrome blocked the Google sign-in window. Tap the button again.' : (err?.message || 'Google sign-in failed.')))),
+  });
+}
+// When the 1-hour token has expired this opens Google's sign-in window,
+// so it must run soon after a tap. Non-interactive calls just fail.
+function getToken(interactive) {
+  const t = tokenValid(); if (t) return Promise.resolve(t);
+  if (!interactive || !tokenClient) return Promise.reject(needsTap());
+  return new Promise((resolve, reject) => {
+    tokenWaiters.push({ resolve, reject });
+    if (tokenWaiters.length === 1) {
+      const hint = store.get(LS.email);
+      tokenClient.requestAccessToken(hint ? { prompt: '', login_hint: hint } : { prompt: 'consent' });
+    }
+  });
+}
+
+// ---------- Drive calls ----------
+async function gfetch(url, opts = {}) {
+  const token = await getToken(false);
+  let res;
+  try { res = await fetch(url, { cache: 'no-store', ...opts, headers: { ...(opts.headers || {}), Authorization: 'Bearer ' + token } }); }
+  catch { throw new Error('No connection. Check your signal and try again.'); }
+  if (res.status === 401) { store.del(LS.token); throw needsTap('Your Google sign-in expired. Tap "Continue with Google".'); }
+  if (!res.ok) {
+    let msg = String(res.status); try { msg = (await res.json()).error?.message || msg; } catch {}
+    if (res.status === 404) throw Object.assign(new Error('Couldn\'t find the Budget Crisis file in Drive. It may have been deleted, or it isn\'t shared with this Google account.'), { notFound: true });
+    throw new Error('Google Drive: ' + msg);
+  }
+  return res;
+}
+const q = s => encodeURIComponent(s);
+async function aboutMe() { return (await (await gfetch(`${DRIVE}/about?fields=user(emailAddress,displayName)`)).json()).user; }
+async function findFiles() {
+  const r = await gfetch(`${DRIVE}/files?q=${q(`name='${FILE_NAME}' and trashed=false`)}&orderBy=modifiedTime desc&fields=files(id,modifiedTime)&supportsAllDrives=true&includeItemsFromAllDrives=true`);
+  return (await r.json()).files || [];
+}
+async function fileMeta(id) {
+  return (await gfetch(`${DRIVE}/files/${id}?fields=version,trashed,owners(emailAddress,displayName)&supportsAllDrives=true`)).json();
+}
+async function readFile(id) {
+  const [meta, data] = await Promise.all([fileMeta(id), gfetch(`${DRIVE}/files/${id}?alt=media&supportsAllDrives=true`).then(r => r.json())]);
+  if (meta.trashed) throw Object.assign(new Error('The Budget Crisis file is in the Drive trash. Restore it from drive.google.com → Trash.'), { notFound: true });
+  return { meta, data };
+}
+async function writeFile(id, data) {
+  const r = await gfetch(`${UPLOAD}/files/${id}?uploadType=media&fields=version&supportsAllDrives=true`,
+    { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+  return (await r.json()).version;
+}
+async function createDriveFile(meta, body, contentType) {
+  const b = 'bc' + Math.random().toString(36).slice(2);
+  const payload = `--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${b}\r\nContent-Type: ${contentType}\r\n\r\n${body}\r\n--${b}--`;
+  const r = await gfetch(`${UPLOAD}/files?uploadType=multipart&fields=id`, { method: 'POST', headers: { 'Content-Type': `multipart/related; boundary=${b}` }, body: payload });
+  return (await r.json()).id;
+}
+async function shareFile(id, email) {
+  await gfetch(`${DRIVE}/files/${id}/permissions?sendNotificationEmail=true&supportsAllDrives=true&emailMessage=${q('Budget Crisis: open the app and choose "Open the file shared with me".')}`,
+    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ role: 'writer', type: 'user', emailAddress: email }) });
+}
+
+// ---------- Google Picker (to open a file someone shared with you) ----------
+function loadScript(src) {
+  return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('Couldn\'t load ' + src)); document.head.appendChild(s); });
+}
+async function pickSharedFile() {
+  const token = await getToken(true);
+  if (!window.gapi) await loadScript('https://apis.google.com/js/api.js');
+  if (!window.google?.picker) await new Promise(r => gapi.load('picker', r));
+  return new Promise(resolve => {
+    const P = google.picker;
+    const shared = new P.DocsView(P.ViewId.DOCS).setMimeTypes('application/json').setOwnedByMe(false).setMode(P.DocsViewMode.LIST);
+    const mine = new P.DocsView(P.ViewId.DOCS).setMimeTypes('application/json').setMode(P.DocsViewMode.LIST);
+    new P.PickerBuilder()
+      .setAppId(String(CFG.googleProjectNumber)).setOAuthToken(token).setDeveloperKey(CFG.googleApiKey)
+      .setOrigin(location.protocol + '//' + location.host)
+      .addView(shared).addView(mine).setTitle(`Pick "${FILE_NAME}"`)
+      .setCallback(d => {
+        if (d.action === P.Action.PICKED) resolve(d.docs[0].id);
+        else if (d.action === P.Action.CANCEL) resolve(null);
+      })
+      .build().setVisible(true);
+  });
+}
+
+// =====================================================================
+// Data: shape, starting file, and every change (pure functions)
+// =====================================================================
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const nowIso = () => new Date().toISOString();
+const DEFAULT_SETTINGS = { cycle_income: 0, cycle_start_day: 1, matt_closing_day: 28, taylor_closing_day: 28, reminder_days: 5 };
+
+function normalize(d) {
+  d = d && typeof d === 'object' ? d : {};
+  d.app = 'budget-crisis'; d.version = 1;
+  d.settings = { ...DEFAULT_SETTINGS, ...(d.settings || {}) };
+  d.people = d.people || { Matt: '', Taylor: '' };
+  d.purchases = Array.isArray(d.purchases) ? d.purchases : [];
+  d.transfers = Array.isArray(d.transfers) ? d.transfers : [];
+  d.recurring = Array.isArray(d.recurring) ? d.recurring : [];
+  return d;
+}
+function newFileData(settings) { return normalize({ settings }); }
+
+function cleanPurchase(row, locked) {
+  const out = {
+    purchase_date: String(row.purchase_date || ''), description: String(row.description || '').trim(),
+    category: String(row.category || 'Misc').trim() || 'Misc', notes: String(row.notes || '').trim() || null,
+  };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(out.purchase_date)) throw new Error('Pick a date.');
+  if (!out.description) throw new Error('Enter what it was.');
+  if (!locked) {
+    out.amount = round2(Number(row.amount)); out.payer = row.payer;
+    if (!Number.isFinite(out.amount) || out.amount === 0) throw new Error('Enter an amount.');
+    if (!PAYERS.includes(out.payer)) throw new Error('Pick who paid.');
+  }
+  return out;
+}
+const findIn = (list, id, what = 'That entry') => {
+  const x = list.find(r => r.id === id);
+  if (!x) throw new Error(`${what} no longer exists. It may have been changed on the other phone.`);
+  return x;
+};
+
+const ops = {
+  addPurchase(d, row, me) {
+    const c = cleanPurchase(row, false);
+    d.purchases.push({ id: newId(), ...c, settled: c.payer === 'Joint', transfer_id: null, recurring_id: null, recurring_cycle: null, created_by: me, created_at: nowIso() });
+  },
+  updatePurchase(d, id, row) {
+    const p = findIn(d.purchases, id), locked = !!p.transfer_id, c = cleanPurchase(row, locked);
+    const wasJoint = p.payer === 'Joint';
+    Object.assign(p, c, { updated_at: nowIso() });
+    if (!locked) { if (p.payer === 'Joint') p.settled = true; else if (wasJoint) p.settled = false; }
+  },
+  deletePurchase(d, id) {
+    const p = findIn(d.purchases, id);
+    if (p.transfer_id) throw new Error('This purchase was already paid back. Undo that transfer first.');
+    d.purchases = d.purchases.filter(x => x.id !== id);
+  },
+  recordTransfer(d, person, through, me) {
+    const items = d.purchases.filter(p => p.payer === person && !p.settled && p.purchase_date <= through);
+    const amount = sum(items);
+    if (!items.length || amount === 0) throw new Error(`Nothing is owed to ${person} right now.`);
+    const t = { id: newId(), payer: person, amount, transfer_date: through, created_by: me, created_at: nowIso() };
+    d.transfers.push(t);
+    items.forEach(p => { p.settled = true; p.transfer_id = t.id; });
+    return t;
+  },
+  undoTransfer(d, id) {
+    findIn(d.transfers, id, 'That transfer');
+    d.purchases.forEach(p => { if (p.transfer_id === id) { p.settled = false; p.transfer_id = null; } });
+    d.transfers = d.transfers.filter(t => t.id !== id);
+  },
+  saveRecurring(d, r) {
+    const row = {
+      description: String(r.description || '').trim(), amount: round2(Number(r.amount)), payer: r.payer,
+      category: r.category || 'Bills', day_of_month: Number(r.day_of_month), active: !!r.active,
+    };
+    if (!row.description) throw new Error('Enter what the bill is.');
+    if (!(row.amount > 0)) throw new Error('Enter an amount above zero.');
+    if (!(row.day_of_month >= 1 && row.day_of_month <= 31)) throw new Error('Day must be 1–31.');
+    if (r.id) Object.assign(findIn(d.recurring, r.id, 'That bill'), row);
+    else d.recurring.push({ id: newId(), ...row, start_date: r.start_date || todayISO() });
+  },
+  deleteRecurring(d, id) { findIn(d.recurring, id, 'That bill'); d.recurring = d.recurring.filter(r => r.id !== id); },
+  saveSettings(d, s) { Object.assign(d.settings, s); },
+  claimPerson(d, name, email) {
+    if (d.people[name] && d.people[name] !== email) throw new Error(`${name} is already linked to another Google account.`);
+    for (const k of Object.keys(d.people)) if (d.people[k] === email) d.people[k] = '';
+    d.people[name] = email;
+  },
+  // Enters recurring bills whose day has arrived (current + previous cycle).
+  postDue(d, today) {
+    const sd = d.settings.cycle_start_day, cur = cycleStartWith(today, sd);
+    const posted = new Set(d.purchases.filter(p => p.recurring_id).map(p => p.recurring_id + '|' + p.recurring_cycle));
+    let n = 0;
+    for (const cs of [addMonths(cur, -1), cur]) {
+      for (const r of d.recurring) {
+        if (!r.active) continue;
+        const [y, m] = parts(cs);
+        const due = r.day_of_month >= sd ? safeISO(y, m, r.day_of_month) : safeISO(y, m + 1, r.day_of_month);
+        if (due > today || due < (r.start_date || '0000-01-01') || posted.has(r.id + '|' + cs)) continue;
+        d.purchases.push({ id: newId(), purchase_date: due, description: r.description, amount: r.amount, payer: r.payer,
+          category: r.category, notes: null, settled: r.payer === 'Joint', transfer_id: null, recurring_id: r.id, recurring_cycle: cs,
+          created_by: 'auto', created_at: nowIso() });
+        n++;
+      }
+    }
+    return n;
+  },
+};
+function cycleStartWith(iso, sd) { const [y, m, d] = parts(iso); return d >= sd ? safeISO(y, m, sd) : safeISO(y, m - 1, sd); }
+
+// ---------- Reading & writing the file ----------
+function useData(d, version) {
+  state.data = d; if (version) state.version = version;
+  store.set(LS.cache, { fileId: state.fileId, version: state.version, data: d, at: nowIso() });
+  derive(); render();
+}
+function derive() {
+  const d = state.data;
+  state.settings = d.settings;
+  state.me = Object.keys(d.people).find(k => d.people[k] && d.people[k] === state.email) || state.me;
+  if (!state.cycleStart) state.cycleStart = cycleStartFor(todayISO());
+  const cs = state.cycleStart, ce = cycleEnd(cs);
+  const byDateDesc = (a, b) => (a.purchase_date < b.purchase_date ? 1 : a.purchase_date > b.purchase_date ? -1 : (a.created_at < b.created_at ? 1 : -1));
+  state.purchases = d.purchases.filter(p => p.purchase_date >= cs && p.purchase_date <= ce).sort(byDateDesc);
+  state.open = d.purchases.filter(p => p.payer !== 'Joint' && !p.settled).sort((a, b) => (a.purchase_date < b.purchase_date ? -1 : 1));
+  state.transfers = [...d.transfers].sort((a, b) => (a.created_at < b.created_at ? 1 : -1)).slice(0, 30);
+  state.recurring = [...d.recurring].sort((a, b) => a.day_of_month - b.day_of_month || a.description.localeCompare(b.description));
+  state.catMemory = new Map(); state.descriptions = [];
+  for (const p of [...d.purchases].sort((a, b) => (a.created_at < b.created_at ? 1 : -1))) {
+    const k = p.description.toLowerCase();
+    if (!state.catMemory.has(k)) { state.catMemory.set(k, p.category); state.descriptions.push(p.description); }
+  }
+}
+async function loadData() {
+  const { meta, data } = await readFile(state.fileId);
+  state.owner = meta.owners?.[0] || null;
+  const d = normalize(data);
+  if (d.app !== 'budget-crisis' || !Array.isArray(data.purchases)) throw new Error('That file isn\'t a Budget Crisis data file.');
+  useData(d, meta.version);
+  setSync('ok');
+}
+
+// Every change: read the latest file, apply the change, write it back.
+// If the other phone saved in between, start over with its version.
+let queue = Promise.resolve();
+function mutate(fn) {
+  const tokenReady = getToken(true); // starts sign-in right away if needed (we're still inside the tap)
+  const run = async () => {
+    await tokenReady;
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const { meta, data } = await readFile(state.fileId);
+      const d = normalize(data);
+      const result = fn(d);
+      const latest = (await fileMeta(state.fileId)).version;
+      if (latest !== meta.version) continue;
+      const v = await writeFile(state.fileId, d);
+      useData(d, v); setSync('ok');
+      return result;
+    }
+    throw new Error('The other phone was saving at the same moment. Try again.');
+  };
+  const p = queue.then(run, run);
+  queue = p.catch(() => {});
+  return p;
+}
+// Runs a change from a button; shows errors as a toast. Returns true on success.
+async function act(fn) {
+  try { const r = await mutate(fn); return r === undefined ? true : r; }
+  catch (e) { if (e.needsTap) setSync('signedout'); toast(friendlyError(e), true); return false; }
+}
+
+// ---------- Sync status / background refresh ----------
+function setSync(s) {
+  state.sync = s;
+  const b = $('#syncBanner'); if (!b) return;
+  b.hidden = s !== 'signedout' && s !== 'offline';
+  $('#syncText').textContent = s === 'offline' ? 'Offline. Showing what was saved on this phone.' : 'Showing what was saved on this phone.';
+}
+async function refresh({ post = false } = {}) {
+  if (!state.fileId) return;
+  try {
+    if (!tokenValid()) throw needsTap();
+    if (post) {
+      const probe = normalize(JSON.parse(JSON.stringify(state.data)));
+      if (ops.postDue(probe, todayISO()) > 0) await mutate(d => ops.postDue(d, todayISO()));
+    }
+    const v = (await fileMeta(state.fileId)).version;
+    if (v !== state.version) await loadData(); else setSync('ok');
+  } catch (e) {
+    if (e.needsTap) setSync('signedout');
+    else if (/connection/i.test(e.message)) setSync('offline');
+    else toast(friendlyError(e), true);
+  }
+}
+let pollTimer = null;
+function startPolling() {
+  clearInterval(pollTimer);
+  pollTimer = setInterval(() => { if (document.visibilityState === 'visible' && tokenValid()) refresh(); }, 45000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refresh({ post: true }); });
+}
+
+// =====================================================================
+// Start-up screens
+// =====================================================================
+function show(id) { for (const s of ['gate', 'onboard', 'who', 'notice', 'app']) $('#' + s).hidden = s !== id; }
+function notice(text) { $('#noticeText').textContent = text; show('notice'); }
+const isWide = () => matchMedia('(min-width: 720px)').matches;
+function go(v) {
+  if (v === 'entries' && isWide()) v = 'home';
+  document.body.dataset.view = v;
+  $$('[data-go]').forEach(b => b.classList.toggle('on', b.dataset.go === v));
+  window.scrollTo({ top: 0 });
+}
+
+async function waitFor(test, ms = 10000) {
+  const t0 = Date.now();
+  while (!test()) { if (Date.now() - t0 > ms) return false; await new Promise(r => setTimeout(r, 100)); }
+  return true;
+}
+
+async function boot() {
+  wireUI();
+  if (!CFG.googleClientId || /YOUR_/.test(CFG.googleClientId + CFG.googleApiKey + CFG.googleProjectNumber)) {
+    return notice('Setup isn\'t finished: config.js still needs your Google Client ID, API key and project number.');
+  }
+  // Show the last saved copy right away, if this phone has one.
+  const cache = store.get(LS.cache);
+  state.email = (store.get(LS.email) || '').toLowerCase();
+  if (cache?.data && cache.fileId === store.get(LS.file)) {
+    state.fileId = cache.fileId; state.version = cache.version;
+    useData(normalize(cache.data));
+    if (state.me) { show('app'); go('home'); }
+  }
+  if (!(await waitFor(() => window.google?.accounts?.oauth2))) {
+    if (state.me) { setSync('offline'); return; }
+    return notice('Couldn\'t load Google sign-in. Check your connection and reopen the app.');
+  }
+  initAuth();
+  startPolling();
+  if (tokenValid()) { try { await connect(); } catch (e) { handleBootError(e); } }
+  else if (state.me) setSync('signedout');
+  else show('gate');
+}
+function handleBootError(e) {
+  if (e.needsTap) { if (state.me) setSync('signedout'); else show('gate'); return; }
+  if (e.notFound) { store.del(LS.file); store.del(LS.cache); state.fileId = null; }
+  if (state.me && !e.notFound) { toast(friendlyError(e), true); return; }
+  if (e.notFound) { show('onboard'); toast(friendlyError(e), true); return; }
+  notice(friendlyError(e));
+}
+
+// Signs in (if needed), finds the file, works out who you are.
+async function connect() {
+  const me = await aboutMe();
+  state.email = me.emailAddress.toLowerCase(); store.set(LS.email, state.email);
+  if (!state.fileId) state.fileId = store.get(LS.file);
+  if (!state.fileId) { const f = await findFiles(); if (f.length) state.fileId = f[0].id; }
+  if (!state.fileId) { show('onboard'); return; }
+  store.set(LS.file, state.fileId);
+  await loadData();
+  if (!state.me || state.data.people[state.me] !== state.email) { state.me = null; derive(); return showWho(); }
+  show('app'); go(document.body.dataset.view || 'home');
+  refresh({ post: true });
+}
+async function continueWithGoogle(btn) {
+  const tok = getToken(true); // must start inside the tap
+  if (btn) { btn.disabled = true; btn.textContent = 'Connecting…'; }
+  try { await tok; await connect(); }
+  catch (e) { if (e.needsTap || /sign-in/i.test(e.message)) { toast(friendlyError(e), true); return; } handleBootError(e); }
+  finally { if (btn) { btn.disabled = false; btn.textContent = 'Continue with Google'; } }
+}
+async function createNewFile(btn) {
+  const tok = getToken(true);
+  const email = $('#shareEmail').value.trim();
+  if (email && !/^\S+@\S+\.\S+$/.test(email)) return toast('That email doesn\'t look right.', true);
+  const income = parseMoney($('#setIncome').value), mc = Number($('#setMattDay').value), tc = Number($('#setTaylorDay').value);
+  if (!Number.isFinite(income) || income < 0) return toast('Enter the joint income per cycle.', true);
+  if (!(mc >= 1 && mc <= 31) || !(tc >= 1 && tc <= 31)) return toast('Closing days must be 1–31.', true);
+  const settings = { cycle_income: income, matt_closing_day: mc, taylor_closing_day: tc, cycle_start_day: mc >= 28 ? 1 : mc + 1 };
+  btn.disabled = true; btn.textContent = 'Creating…';
+  try {
+    await tok;
+    const id = await createDriveFile({ name: FILE_NAME, mimeType: 'application/json', description: 'Data for the Budget Crisis app. Don\'t edit by hand.' },
+      JSON.stringify(newFileData(settings)), 'application/json');
+    state.fileId = id; store.set(LS.file, id);
+    if (email) { try { await shareFile(id, email); toast(`Shared with ${email}`); } catch (e) { toast('Created the file, but sharing failed: ' + friendlyError(e), true); } }
+    await connect();
+  } catch (e) { toast(friendlyError(e), true); }
+  finally { btn.disabled = false; btn.textContent = 'Start a new Budget Crisis file'; }
+}
+async function openShared(btn) {
+  btn.disabled = true;
+  try {
+    const id = await pickSharedFile();
+    if (!id) return;
+    state.fileId = id; store.set(LS.file, id);
+    await connect();
+  } catch (e) { toast(friendlyError(e), true); }
+  finally { btn.disabled = false; }
+}
+function showWho() {
+  const d = state.data;
+  $('#whoEmail').textContent = state.email;
+  $('#whoButtons').innerHTML = PEOPLE.map(n => {
+    const taken = d.people[n] && d.people[n] !== state.email;
+    return `<button class="btn ${taken ? '' : 'primary'}" data-claim="${n}" ${taken ? 'disabled' : ''}>I'm ${n}${taken ? ' (taken)' : ''}</button>`;
+  }).join('');
+  show('who');
+}
+async function claim(name) {
+  if (await act(d => ops.claimPerson(d, name, state.email))) {
+    state.me = name; derive(); show('app'); go('home'); refresh({ post: true });
+  }
+}
+function signOutDevice() {
+  const t = store.get(LS.token);
+  try { if (t?.access) google.accounts.oauth2.revoke(t.access, () => {}); } catch {}
+  for (const k of Object.values(LS)) store.del(k);
+  location.reload();
+}
+
+// ---------- Render ----------
+function render() {
+  if (!state.data) return;
+  renderCycleNav(); renderReminders(); renderOwed(); renderSummary(); renderBiggest(); renderCats();
+  renderEntries(); renderTransfers(); renderRecurring(); renderSettings();
+  $('#descList').innerHTML = state.descriptions.slice(0, 300).map(d => `<option value="${esc(d)}">`).join('');
+}
+
+function renderCycleNav() {
+  const cs = state.cycleStart, ce = cycleEnd(cs);
+  const current = cs === cycleStartFor(todayISO());
+  const thisYear = parts(cs)[0] === parts(ce)[0] && parts(ce)[0] === new Date().getFullYear();
+  const label = `${fmtDate(cs)} – ${fmtDate(ce, thisYear ? undefined : { month: 'short', day: 'numeric', year: 'numeric' })}`;
+  const btn = $('#cycleLabel'); btn.textContent = label; btn.classList.toggle('past', !current);
+  btn.title = current ? 'Current cycle' : 'Tap to jump to the current cycle';
+  $('#cycleRange').textContent = current ? `${daysBetween(todayISO(), ce)} days left` : label;
+  $('#cycleTitle').textContent = current ? 'This cycle' : (ce < todayISO() ? 'Past cycle' : 'Next cycle');
+}
+
+function owedFor(person) { return state.open.filter(p => p.payer === person); }
+function closingDay(person) { return person === 'Matt' ? state.settings.matt_closing_day : state.settings.taylor_closing_day; }
+
+function renderReminders() {
+  const today = todayISO(); const out = [];
+  for (const person of PEOPLE) {
+    const amt = sum(owedFor(person)); if (amt <= 0) continue;
+    const close = nextClosing(closingDay(person), today); const days = daysBetween(today, close);
+    if (days <= state.settings.reminder_days) {
+      const when = days === 0 ? 'today' : days === 1 ? 'tomorrow' : `by ${fmtDate(close)}`;
+      out.push(`<div class="reminder">Transfer ${money(amt)} to ${person} ${when}: ${person}'s card closes ${days === 0 ? 'today' : `in ${days} day${days === 1 ? '' : 's'}`}.</div>`);
+    }
+  }
+  if (!state.data.purchases.length && !state.data.recurring.length)
+    out.push(`<div class="reminder backup">No entries yet. Import your old sheet or a recurring-bills list?
+      <button class="btn small" data-import>Import CSV</button></div>`);
+  $('#reminders').innerHTML = out.join('');
+  $('#reminders').hidden = !out.length;
+}
+
+function renderOwed() {
+  const today = todayISO();
+  $('#owed').innerHTML = PEOPLE.map(person => {
+    const items = owedFor(person); const amt = sum(items);
+    const close = nextClosing(closingDay(person), today); const days = daysBetween(today, close);
+    const due = amt > 0 && days <= state.settings.reminder_days;
+    const label = amt < 0 ? `${person} owes joint` : `${items.length} purchase${items.length === 1 ? '' : 's'}`;
+    return `<div class="owed ${due ? 'due' : ''}">
+      <div class="who"><i class="dot ${person}"></i>${person}</div>
+      <div class="amt money ${amt < 0 ? 'neg' : ''}">${money(Math.abs(amt))}</div>
+      <div class="meta">${amt === 0 ? 'All paid back' : label}</div>
+      <div class="meta">Card closes ${fmtDate(close)}${days === 0 ? ' (today)' : ` · ${days}d`}</div>
+      <button class="btn small ${due ? 'primary' : ''}" data-transfer="${person}" ${amt === 0 ? 'disabled' : ''}>Record transfer</button>
+    </div>`;
+  }).join('');
+}
+
+function upcomingRecurring() {
+  const cs = state.cycleStart, today = todayISO();
+  if (cycleEnd(cs) < today) return [];
+  const posted = new Set(state.purchases.filter(p => p.recurring_id).map(p => p.recurring_id));
+  return state.recurring.filter(r => r.active && !posted.has(r.id)).map(r => ({ ...r, due: recurringDue(r, cs) }))
+    .filter(r => r.due > today && r.due >= r.start_date);
+}
+
+function renderSummary() {
+  const income = Number(state.settings.cycle_income);
+  const spent = sum(state.purchases);
+  const up = upcomingRecurring(); const upAmt = sum(up);
+  const left = round2(income - spent);
+  const projected = round2(left - upAmt);
+  const pct = x => Math.max(0, Math.min(100, (x / Math.max(income, spent + upAmt, 1)) * 100));
+  const over = spent > income;
+  const byPayer = PAYERS.map(p => `<span><i class="dot ${p}"></i>${p} ${usd0.format(sum(state.purchases.filter(x => x.payer === p)))}</span>`).join('');
+  $('#summary').innerHTML = `
+    <div class="sum-grid">
+      <div><div class="k">Spent</div><div class="v money">${usd0.format(spent)}</div></div>
+      <div><div class="k">Income</div><div class="v money">${usd0.format(income)}</div></div>
+      <div><div class="k">Left to save</div><div class="v money ${left < 0 ? 'neg' : ''}">${usd0.format(left)}</div></div>
+    </div>
+    <div class="bar">
+      <i class="${over ? 'over' : 'spent'}" style="width:${pct(spent)}%"></i>
+      <i class="upcoming" style="width:${pct(upAmt)}%"></i>
+    </div>
+    ${up.length ? `<div class="sum-note">${up.length} bill${up.length === 1 ? '' : 's'} still to come (${money(upAmt)}). Projected left to save: <b class="${projected < 0 ? 'neg' : ''}">${money(projected)}</b></div>` : ''}
+    <div class="by-payer">${byPayer}</div>`;
+}
+
+function renderBiggest() {
+  const total = sum(state.purchases.filter(p => p.amount > 0));
+  const top = state.purchases.filter(p => p.amount > 0).sort((a, b) => b.amount - a.amount).slice(0, 6);
+  $('#biggest').innerHTML = top.length ? top.map(p => `<li>
+      <div><div>${esc(p.description)}</div><div class="d">${fmtDate(p.purchase_date)} · ${esc(p.category)}</div></div>
+      <div class="money">${money(p.amount)}</div>
+      <div class="pct">${total ? ((p.amount / total) * 100).toFixed(1) : 0}%</div></li>`).join('')
+    : '<li class="empty">Nothing yet this cycle.</li>';
+}
+
+function renderCats() {
+  const totals = new Map();
+  for (const p of state.purchases) totals.set(p.category, round2((totals.get(p.category) || 0) + Number(p.amount)));
+  const rows = [...totals].filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+  const max = rows[0]?.[1] || 1;
+  $('#cats').innerHTML = rows.length ? rows.map(([c, v]) => `<div class="cat-row">
+      <span>${esc(c)}</span><div class="track"><i style="width:${(v / max) * 100}%"></i></div>
+      <span class="money">${money(v)}</span></div>`).join('')
+    : '<div class="empty">Nothing yet this cycle.</div>';
+}
+
+function renderEntries() {
+  const chips = ['All', 'Matt', 'Taylor', 'Joint', 'Owed'];
+  $('#chips').innerHTML = chips.map(c => `<button class="chip ${state.filter === c ? 'on' : ''}" data-chip="${c}">${c}</button>`).join('');
+  const q = state.search.trim().toLowerCase();
+  const rows = state.purchases.filter(p =>
+    (state.filter === 'All' || (state.filter === 'Owed' ? (!p.settled && p.payer !== 'Joint') : p.payer === state.filter)) &&
+    (!q || `${p.description} ${p.category} ${p.notes || ''}`.toLowerCase().includes(q)));
+  $('#entryCount').textContent = `${rows.length} · ${money(sum(rows))}`;
+  if (!rows.length) { $('#list').innerHTML = '<div class="empty">No entries.</div>'; return; }
+  let html = '', day = null;
+  const dayTotals = new Map(); rows.forEach(p => dayTotals.set(p.purchase_date, round2((dayTotals.get(p.purchase_date) || 0) + Number(p.amount))));
+  for (const p of rows) {
+    if (p.purchase_date !== day) {
+      day = p.purchase_date;
+      html += `<div class="day"><span>${fmtDate(day, { weekday: 'short', month: 'short', day: 'numeric' })}</span><span class="money">${money(dayTotals.get(day))}</span></div>`;
+    }
+    const owed = !p.settled && p.payer !== 'Joint';
+    html += `<button class="entry" data-edit="${p.id}">
+      <i class="dot ${p.payer}"></i>
+      <div><div class="t">${esc(p.description)}</div>
+        <div class="s">${esc(p.category)} · ${p.payer}${p.notes ? ' · ' + esc(p.notes) : ''}</div></div>
+      <div class="r"><span class="money ${p.amount < 0 ? 'pos' : ''}">${p.amount < 0 ? '−' + money(-p.amount) : money(p.amount)}</span>
+        ${owed ? '<span class="badge">owed</span>' : p.recurring_id ? '<span class="badge auto">auto</span>' : ''}</div>
+    </button>`;
+  }
+  $('#list').innerHTML = html;
+}
+
+function renderTransfers() {
+  const latest = {}; for (const t of state.transfers) if (!latest[t.payer]) latest[t.payer] = t.id;
+  $('#transfers').innerHTML = state.transfers.length ? state.transfers.map(t => `<div class="item">
+      <i class="dot ${t.payer}"></i>
+      <div class="grow">${t.payer}<div class="muted small">${fmtDate(t.transfer_date, { month: 'short', day: 'numeric', year: 'numeric' })}</div></div>
+      <span class="money">${money(t.amount)}</span>
+      ${latest[t.payer] === t.id ? `<button class="btn small" data-undo="${t.id}">Undo</button>` : ''}
+    </div>`).join('') : '<div class="empty">No transfers recorded yet.</div>';
+}
+
+function renderRecurring() {
+  const ord = n => n + ([11, 12, 13].includes(n % 100) ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] || 'th'));
+  $('#recurringList').innerHTML = state.recurring.length ? state.recurring.map(r => `<button class="item ${r.active ? '' : 'off'}" data-rec="${r.id}">
+      <i class="dot ${r.payer}"></i>
+      <div class="grow">${esc(r.description)}<div class="muted small">${ord(r.day_of_month)} · ${r.payer} · ${esc(r.category)}${r.active ? '' : ' · paused'}</div></div>
+      <span class="money">${money(r.amount)}</span></button>`).join('')
+    : '<div class="empty">No recurring bills.</div>';
+}
+
+function renderSettings() {
+  const f = $('#settingsForm');
+  if (!f.contains(document.activeElement))
+    for (const k of ['cycle_income', 'cycle_start_day', 'matt_closing_day', 'taylor_closing_day', 'reminder_days']) f.elements[k].value = state.settings[k];
+  const owner = state.owner ? (state.owner.emailAddress === state.email ? 'your' : `${state.owner.displayName || state.owner.emailAddress}'s`) : 'a shared';
+  $('#backupStatus').innerHTML = `Everything is saved in <b>${esc(FILE_NAME)}</b> in ${esc(owner)} Google Drive. Drive keeps earlier versions of it automatically.
+    ${state.fileId ? `<a href="https://drive.google.com/file/d/${encodeURIComponent(state.fileId)}/view" target="_blank" rel="noopener">Open in Drive</a>` : ''}`;
+  $('#whoami').textContent = `Signed in as ${state.me || '?'} (${state.email}).`;
+}
+
+// ---------- Purchase form ----------
+function fillCats(sel, value) {
+  const list = CATEGORIES.includes(value) || !value ? CATEGORIES : [...CATEGORIES, value];
+  sel.innerHTML = list.map(c => `<option ${c === value ? 'selected' : ''}>${esc(c)}</option>`).join('');
+}
+function openEntry(p = null) {
+  state.editing = p; state.catTouched = !!p;
+  const locked = !!p?.transfer_id;
+  $('#entryTitle').textContent = p ? 'Edit entry' : 'Add purchase';
+  $('#fAmount').value = p ? Math.abs(p.amount).toFixed(2) : '';
+  $('#fRefund').checked = p ? p.amount < 0 : false;
+  $('#fDesc').value = p?.description || '';
+  $$('#fPayer input').forEach(i => { i.checked = i.value === (p?.payer || state.me); i.disabled = locked; });
+  fillCats($('#fCat'), p?.category || 'Misc');
+  $('#fDate').value = p?.purchase_date || todayISO();
+  $('#fNotes').value = p?.notes || '';
+  $('#fAmount').disabled = locked; $('#fRefund').disabled = locked;
+  $('#fDelete').hidden = !p || locked;
+  const t = locked && state.transfers.find(x => x.id === p.transfer_id);
+  $('#lockedNote').hidden = !locked;
+  $('#lockedNote').textContent = locked ? `Paid back${t ? ' on ' + fmtDate(t.transfer_date) : ''}. Amount and payer are locked; undo that transfer under Manage to change them.` : '';
+  $('#entryDialog').showModal();
+  if (!p) setTimeout(() => $('#fAmount').focus(), 50);
+}
+async function saveEntry(e) {
+  e.preventDefault();
+  const p = state.editing; const locked = !!p?.transfer_id;
+  const amt = parseMoney($('#fAmount').value);
+  if (!locked && (!Number.isFinite(amt) || amt <= 0)) return toast('Enter an amount above zero.', true);
+  const row = {
+    description: $('#fDesc').value.trim(), category: $('#fCat').value,
+    purchase_date: $('#fDate').value, notes: $('#fNotes').value.trim() || null,
+  };
+  if (!row.description) return toast('Enter what it was.', true);
+  if (!locked) { row.amount = $('#fRefund').checked ? -amt : amt; row.payer = $('#fPayer input:checked')?.value || state.me; }
+  $('#fSave').disabled = true; $('#fSave').textContent = 'Saving…';
+  const ok = await act(d => (p ? ops.updatePurchase(d, p.id, row) : ops.addPurchase(d, row, state.me)));
+  $('#fSave').disabled = false; $('#fSave').textContent = 'Save';
+  if (!ok) return;
+  $('#entryDialog').close();
+  toast(p ? 'Saved' : `Added ${money(Math.abs(row.amount))}`);
+  const cs = cycleStartFor(row.purchase_date); // show the cycle it landed in
+  if (cs !== state.cycleStart) { state.cycleStart = cs; derive(); render(); }
+}
+async function deleteEntry() {
+  const p = state.editing; if (!p) return;
+  if (!(await confirmBox('Delete entry?', `${p.description}, ${money(Math.abs(p.amount))} on ${fmtDate(p.purchase_date)}.`, 'Delete'))) return;
+  if (!(await act(d => ops.deletePurchase(d, p.id)))) return;
+  $('#entryDialog').close(); toast('Deleted');
+}
+
+// ---------- Transfers ----------
+async function recordTransfer(person) {
+  const today = todayISO();
+  const items = owedFor(person).filter(p => p.purchase_date <= today);
+  const amt = sum(items);
+  const text = amt >= 0
+    ? `Move ${money(amt)} from the joint account to ${person}. This marks ${items.length} purchase${items.length === 1 ? '' : 's'} through today as paid back.`
+    : `Refunds exceed purchases: ${person} moves ${money(-amt)} back to the joint account. This settles ${items.length} entr${items.length === 1 ? 'y' : 'ies'}.`;
+  if (!(await confirmBox(`Record transfer to ${person}?`, text, 'Record transfer'))) return;
+  const t = await act(d => ops.recordTransfer(d, person, today, state.me));
+  if (t) toast(`Recorded ${money(Math.abs(t.amount))} for ${person}`);
+}
+async function undoTransfer(id) {
+  const t = state.transfers.find(x => x.id === id); if (!t) return;
+  if (!(await confirmBox('Undo transfer?', `${t.payer}, ${money(t.amount)} on ${fmtDate(t.transfer_date)}. Its purchases go back to "owed".`, 'Undo'))) return;
+  if (await act(d => ops.undoTransfer(d, id))) toast('Transfer undone');
+}
+
+// ---------- Recurring form ----------
+function openRec(r = null) {
+  state.editingRec = r;
+  $('#recTitle').textContent = r ? 'Edit recurring bill' : 'New recurring bill';
+  $('#rDesc').value = r?.description || ''; $('#rAmount').value = r ? Number(r.amount).toFixed(2) : '';
+  $('#rDay').value = r?.day_of_month || ''; $('#rActive').checked = r ? r.active : true;
+  $$('#rPayer input').forEach(i => (i.checked = i.value === (r?.payer || 'Joint')));
+  fillCats($('#rCat'), r?.category || 'Bills');
+  $('#rDelete').hidden = !r;
+  $('#recDialog').showModal();
+}
+async function saveRec(e) {
+  e.preventDefault();
+  const amt = parseMoney($('#rAmount').value); const day = Number($('#rDay').value);
+  if (!Number.isFinite(amt) || amt <= 0) return toast('Enter an amount above zero.', true);
+  if (!(day >= 1 && day <= 31)) return toast('Day must be 1–31.', true);
+  const row = { description: $('#rDesc').value.trim(), amount: amt, day_of_month: day, active: $('#rActive').checked,
+    payer: $('#rPayer input:checked')?.value || 'Joint', category: $('#rCat').value };
+  if (!row.description) return toast('Enter what the bill is.', true);
+  const r = state.editingRec;
+  if (r) row.id = r.id; else row.start_date = todayISO();
+  const today = todayISO();
+  if (!(await act(d => { ops.saveRecurring(d, row); ops.postDue(d, today); }))) return;
+  $('#recDialog').close(); toast('Saved');
+}
+async function deleteRec() {
+  const r = state.editingRec; if (!r) return;
+  if (!(await confirmBox('Delete recurring bill?', `${r.description}. Entries already posted stay.`, 'Delete'))) return;
+  if (!(await act(d => ops.deleteRecurring(d, r.id)))) return;
+  $('#recDialog').close(); toast('Deleted');
+}
+
+// ---------- Settings ----------
+async function saveSettings(e) {
+  e.preventDefault();
+  const f = e.target.elements;
+  const row = {
+    cycle_income: parseMoney(f.cycle_income.value), cycle_start_day: Number(f.cycle_start_day.value),
+    matt_closing_day: Number(f.matt_closing_day.value), taylor_closing_day: Number(f.taylor_closing_day.value),
+    reminder_days: Number(f.reminder_days.value),
+  };
+  if (!Number.isFinite(row.cycle_income) || row.cycle_income < 0) return toast('Income must be a number.', true);
+  if (!(row.cycle_start_day >= 1 && row.cycle_start_day <= 28)) return toast('Cycle start day must be 1–28.', true);
+  for (const k of ['matt_closing_day', 'taylor_closing_day']) if (!(row[k] >= 1 && row[k] <= 31)) return toast('Closing days must be 1–31.', true);
+  if (!(await act(d => ops.saveSettings(d, row)))) return;
+  document.activeElement?.blur(); toast('Settings saved');
+  state.cycleStart = cycleStartFor(todayISO()); derive(); render();
+}
+
+// ---------- CSV export ----------
+// ---------- Import from CSV ----------
+// Accepts: this app's own spreadsheet copies, the old sheet's columns
+// (Date, Expense, Amount, Owed, Paid, Notes…), or a recurring-bills list
+// (Expense, Amount, Owed, Category, Day, Start).
+function parseCSV(text) {
+  const rows = []; let row = [], cell = '', inQ = false;
+  text = text.replace(/^﻿/, '');
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (inQ) { if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else inQ = false; } else cell += c; }
+    else if (c === '"') inQ = true;
+    else if (c === ',') { row.push(cell); cell = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; }
+    else cell += c;
+  }
+  if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+  return rows.filter(r => r.some(c => c.trim() !== ''));
+}
+const MONTHS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+// Dates without a year get the most recent year that isn't in the future.
+function parseDateLoose(s) {
+  s = String(s || '').trim(); let y, m, d, m2;
+  if ((m2 = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/))) [y, m, d] = [+m2[1], +m2[2], +m2[3]];
+  else if ((m2 = s.match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?$/))) [m, d, y] = [+m2[1], +m2[2], m2[3] ? +m2[3] : null];
+  else if ((m2 = s.match(/^([A-Za-z]{3})[a-z]*[-\s](\d{1,2})(?:,?[-\s](\d{2,4}))?$/)) && MONTHS[m2[1].toLowerCase()]) [m, d, y] = [MONTHS[m2[1].toLowerCase()], +m2[2], m2[3] ? +m2[3] : null];
+  else if ((m2 = s.match(/^(\d{1,2})[-\s]([A-Za-z]{3})/)) && MONTHS[m2[2].toLowerCase()]) [d, m, y] = [+m2[1], MONTHS[m2[2].toLowerCase()], null];
+  else return null;
+  if (y && y < 100) y += 2000;
+  if (!y) { const t = todayISO(); y = +t.slice(0, 4); if (`${y}-${pad(m)}-${pad(d)}` > t) y--; }
+  if (!(m >= 1 && m <= 12 && d >= 1 && d <= 31)) return null;
+  return safeISO(y, m, d);
+}
+async function importCsv(file) {
+  if (!file) return;
+  let rows;
+  try { rows = parseCSV(await file.text()); } catch { return toast('Couldn\'t read that file.', true); }
+  if (rows.length < 2) return toast('That file has no rows to import.', true);
+  const head = rows[0].map(h => h.trim().toLowerCase());
+  const col = (...names) => head.findIndex(h => names.includes(h));
+  const cDate = col('date'), cDesc = col('expense', 'description', 'what'), cAmt = col('amount'), cWho = col('owed', 'payer', 'paid by', 'who paid');
+  const cPaid = col('paid', 'paid back', 'settled'), cCat = col('category'), cNotes = col('notes'), cDay = col('day', 'day of month'), cStart = col('start', 'start date'), cActive = col('active');
+  const whoOf = v => PAYERS.find(p => p.toLowerCase() === String(v || '').trim().toLowerCase());
+  let skipped = 0;
+
+  if (cDate < 0 && cDay >= 0) { // ----- recurring bills
+    const bills = [];
+    for (const r of rows.slice(1)) {
+      const b = { description: (r[cDesc] || '').trim(), amount: parseMoney(r[cAmt]), payer: whoOf(r[cWho]), category: (cCat >= 0 && r[cCat].trim()) || 'Bills',
+        day_of_month: Number(r[cDay]), start_date: (cStart >= 0 && parseDateLoose(r[cStart])) || todayISO(), active: cActive < 0 || !/^(false|no|0)$/i.test(r[cActive].trim()) };
+      if (!b.description || !(b.amount > 0) || !b.payer || !(b.day_of_month >= 1 && b.day_of_month <= 31)) { skipped++; continue; }
+      bills.push(b);
+    }
+    const dup = b => state.data.recurring.some(x => x.description.toLowerCase() === b.description.toLowerCase() && x.day_of_month === b.day_of_month);
+    const fresh = bills.filter(b => !dup(b));
+    if (!fresh.length) return toast(bills.length ? 'Those recurring bills are already in the app.' : 'No recurring bills found in that file.', true);
+    if (!(await confirmBox(`Import ${fresh.length} recurring bill${fresh.length === 1 ? '' : 's'}?`,
+      `${fresh.map(b => b.description).join(', ')}.${bills.length - fresh.length ? ` ${bills.length - fresh.length} already in the app will be skipped.` : ''}${skipped ? ` ${skipped} unreadable row${skipped === 1 ? '' : 's'} skipped.` : ''}`, 'Import'))) return;
+    const today = todayISO();
+    if (await act(d => { fresh.forEach(b => d.recurring.some(x => x.description.toLowerCase() === b.description.toLowerCase() && x.day_of_month === b.day_of_month) || ops.saveRecurring(d, b)); ops.postDue(d, today); }))
+      toast(`Imported ${fresh.length} recurring bills`);
+    return;
+  }
+
+  if (cDate < 0 || cDesc < 0 || cAmt < 0 || cWho < 0) return toast('The file needs Date, Expense, Amount and Owed columns.', true);
+  const items = [];
+  for (const r of rows.slice(1)) {
+    const date = parseDateLoose(r[cDate]), amount = parseMoney(r[cAmt]), payer = whoOf(r[cWho]), desc = (r[cDesc] || '').replace(/\s+/g, ' ').trim();
+    if (!date || !Number.isFinite(amount) || amount === 0 || !payer || !desc) { skipped++; continue; }
+    const paid = payer === 'Joint' || (cPaid < 0 ? true : /^(true|yes|1|x)$/i.test(String(r[cPaid]).trim()));
+    items.push({ purchase_date: date, description: desc, amount, payer, settled: paid,
+      category: (cCat >= 0 && r[cCat].trim()) || guessCategory(desc) || 'Misc', notes: (cNotes >= 0 && r[cNotes].trim()) || null });
+  }
+  const key = p => [p.purchase_date, p.description.toLowerCase(), Number(p.amount).toFixed(2), p.payer].join('|');
+  const existing = new Set(state.data.purchases.map(key));
+  const fresh = items.filter(p => !existing.has(key(p)));
+  if (!fresh.length) return toast(items.length ? 'Everything in that file is already in the app.' : 'No entries found in that file.', true);
+  const dates = fresh.map(p => p.purchase_date).sort();
+  const owed = fresh.filter(p => !p.settled).length;
+  const text = `${money(sum(fresh))} total, ${fmtDate(dates[0], { month: 'short', day: 'numeric', year: 'numeric' })} – ${fmtDate(dates.at(-1), { month: 'short', day: 'numeric', year: 'numeric' })}.`
+    + (owed ? ` ${owed} not marked paid will show as owed.` : ' All marked as paid back.')
+    + (items.length - fresh.length ? ` ${items.length - fresh.length} already in the app will be skipped.` : '')
+    + (skipped ? ` ${skipped} unreadable row${skipped === 1 ? '' : 's'} skipped.` : '');
+  if (!(await confirmBox(`Import ${fresh.length} entries?`, text, 'Import'))) return;
+  const ok = await act(d => {
+    const have = new Set(d.purchases.map(key));
+    for (const p of fresh) if (!have.has(key(p)))
+      d.purchases.push({ id: newId(), ...p, transfer_id: null, recurring_id: null, recurring_cycle: null, created_by: 'import', created_at: nowIso() });
+  });
+  if (ok) toast(`Imported ${fresh.length} entries`);
+}
+
+// ---------- Spreadsheet copy in Drive ----------
+async function saveSpreadsheetCopy() {
+  const tok = getToken(true);
+  const btn = $('#backupDrive'); btn.disabled = true; btn.textContent = 'Saving…';
+  try {
+    await tok;
+    const d = state.data, paidOn = new Map(d.transfers.map(t => [t.id, t.transfer_date]));
+    const qq = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const rows = [...d.purchases].sort((a, b) => (a.purchase_date < b.purchase_date ? -1 : a.purchase_date > b.purchase_date ? 1 : 0));
+    const lines = [['Date', 'Expense', 'Amount', 'Owed', 'Paid', 'Category', 'Notes', 'Paid back on', 'Auto'].join(',')];
+    for (const p of rows) lines.push([p.purchase_date, qq(p.description), Number(p.amount).toFixed(2), p.payer, p.settled ? 'TRUE' : 'FALSE',
+      qq(p.category), qq(p.notes), p.transfer_id ? paidOn.get(p.transfer_id) || '' : '', p.recurring_id ? 'TRUE' : ''].join(','));
+    const id = await createDriveFile({ name: `Budget Crisis copy ${todayISO()}`, mimeType: 'application/vnd.google-apps.spreadsheet' }, lines.join('\n'), 'text/csv');
+    toast(`Saved a spreadsheet with ${rows.length} entries to your Drive`);
+    $('#copyLink').innerHTML = `<a href="https://docs.google.com/spreadsheets/d/${encodeURIComponent(id)}" target="_blank" rel="noopener">Open the copy</a>`;
+  } catch (e) { if (e.needsTap) setSync('signedout'); toast(friendlyError(e), true); }
+  finally { btn.disabled = false; btn.textContent = 'Save a spreadsheet copy to Drive'; }
+}
+
+function exportCsv() {
+  const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const total = sum(state.purchases.filter(p => p.amount > 0));
+  const lines = [['Date', 'Expense', 'Amount', 'Owed', 'Paid', 'Category', 'Notes', 'Weight'].join(',')];
+  for (const p of [...state.purchases].reverse()) {
+    lines.push([p.purchase_date, q(p.description), Number(p.amount).toFixed(2), p.payer, p.settled ? 'TRUE' : 'FALSE', q(p.category), q(p.notes),
+      total && p.amount > 0 ? ((p.amount / total) * 100).toFixed(2) + '%' : ''].join(','));
+  }
+  const blob = new Blob([lines.join('\n')], { type: 'text/csv' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = `budget-crisis-${state.cycleStart}-to-${cycleEnd(state.cycleStart)}.csv`; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+// ---------- Wiring ----------
+function wireUI() {
+  $('#gateBtn').addEventListener('click', e => continueWithGoogle(e.currentTarget));
+  $('#syncBtn').addEventListener('click', e => continueWithGoogle(e.currentTarget));
+  $('#createBtn').addEventListener('click', e => createNewFile(e.currentTarget));
+  $('#openSharedBtn').addEventListener('click', e => openShared(e.currentTarget));
+  $('#signOut').addEventListener('click', async () => {
+    if (await confirmBox('Sign out on this phone?', 'Your data stays in Drive. You\'ll sign in with Google again next time.', 'Sign out')) signOutDevice();
+  });
+  $('#refresh').addEventListener('click', () => (tokenValid() ? refresh({ post: true }) : continueWithGoogle(null)));
+
+  $$('[data-go]').forEach(b => b.addEventListener('click', () => go(b.dataset.go)));
+  matchMedia('(min-width: 720px)').addEventListener('change', () => go(document.body.dataset.view));
+
+  const showCycle = cs => { state.cycleStart = cs; derive(); render(); };
+  $('#prevCycle').addEventListener('click', () => showCycle(addMonths(state.cycleStart, -1)));
+  $('#nextCycle').addEventListener('click', () => showCycle(addMonths(state.cycleStart, 1)));
+  $('#cycleLabel').addEventListener('click', () => showCycle(cycleStartFor(todayISO())));
+
+  $('#fab').addEventListener('click', () => openEntry());
+  $('#entryForm').addEventListener('submit', saveEntry);
+  $('#fDelete').addEventListener('click', deleteEntry);
+  $('#fDesc').addEventListener('input', () => {
+    if (state.catTouched) return;
+    const g = guessCategory($('#fDesc').value); if (g) fillCats($('#fCat'), g);
+  });
+  $('#fCat').addEventListener('change', () => (state.catTouched = true));
+
+  $('#addRecurring').addEventListener('click', () => openRec());
+  $('#recForm').addEventListener('submit', saveRec);
+  $('#rDelete').addEventListener('click', deleteRec);
+  $('#settingsForm').addEventListener('submit', saveSettings);
+  $('#exportCsv').addEventListener('click', exportCsv);
+  $('#backupDrive').addEventListener('click', saveSpreadsheetCopy);
+  $('#importBtn').addEventListener('click', () => $('#importFile').click());
+  $('#importFile').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; importCsv(f); });
+
+  $$('[data-close]').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));
+  $$('dialog.sheet').forEach(d => d.addEventListener('click', e => { if (e.target === d) d.close(); }));
+
+  document.addEventListener('click', e => {
+    const t = e.target.closest('[data-transfer],[data-undo],[data-edit],[data-rec],[data-chip],[data-claim],[data-import]'); if (!t) return;
+    if (t.dataset.import !== undefined) $('#importFile').click();
+    else if (t.dataset.claim) claim(t.dataset.claim);
+    else if (t.dataset.transfer) recordTransfer(t.dataset.transfer);
+    else if (t.dataset.undo) undoTransfer(t.dataset.undo);
+    else if (t.dataset.edit) openEntry(state.purchases.find(p => p.id === t.dataset.edit));
+    else if (t.dataset.rec) openRec(state.recurring.find(r => r.id === t.dataset.rec));
+    else if (t.dataset.chip) { state.filter = t.dataset.chip; renderEntries(); }
+  });
+  $('#search').addEventListener('input', debounce(e => { state.search = e.target.value; renderEntries(); }, 150));
+}
+
+boot();
+})();
