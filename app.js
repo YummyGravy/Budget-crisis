@@ -791,6 +791,7 @@ function renderSettings() {
     ${state.fileId ? `<a href="https://drive.google.com/file/d/${encodeURIComponent(state.fileId)}/view" target="_blank" rel="noopener">Open in Drive</a>` : ''}`;
   $('#whoami').textContent = `Signed in as ${state.me || '?'} (${state.email}).`;
   $('#swapSides').checked = document.body.classList.contains('swapped');
+  renderThemes();
   // people
   const ord = n => n + ([11, 12, 13].includes(n % 100) ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] || 'th'));
   $('#peopleList').innerHTML = people().map(p => `<button class="item" data-person="${esc(p.name)}">
@@ -1081,6 +1082,25 @@ async function removePerson() {
   if (await act(d => ops.removePerson(d, name, state.email))) { $('#personDialog').close(); toast(`Removed ${name}`); }
 }
 
+// ---------- Themes (cloned from Lyric Buddy; see themes.js) ----------
+function renderThemes() {
+  const grid = $('#themeGrid'); if (!grid || !window.THEMES) return;
+  const cur = window.currentTheme();
+  if (!grid.childElementCount) {
+    const tile = (id, name, bg, surf, acc, k) => `<button type="button" data-theme="${id}" aria-label="${esc(name)}">
+      <span class="thp" style="background:${bg}"><i style="background:${surf}"><b style="background:${acc}"></b><u style="background:${k[0]};--o:${k[1]};--w:${k[2]};--z:${k[3]}"></u></i></span>
+      <span class="thn"><span>${esc(name)}${ANIMATED_THEMES.includes(id) ? '<span class="thbat" title="Animated background: uses more battery">⚡</span>' : ''}</span></span></button>`;
+    grid.innerHTML = tile('default', 'Budget Crisis', '#f6f5f2', '#ffffff', '#2f6f5e', ['#3d6fb6', '#b4527a', '#c27c2c', '#3f8f63'])
+      + THEMES.slice().sort((a, b) => a[1].localeCompare(b[1], undefined, { sensitivity: 'base' }))
+        .map(t => tile(t[0], t[1], t[3], t[4], t[8], t[13])).join('');
+  }
+  $$('#themeGrid [data-theme]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.theme === cur)));
+  const t = THEMES.find(x => x[0] === cur);
+  $('#themeNow').textContent = `Now using ${t ? t[1] : 'Budget Crisis (default)'}. Saved on this phone only.`;
+  $('#themeAnim').checked = !document.documentElement.classList.contains('noanim');
+  $('#themePlain').checked = document.documentElement.classList.contains('plainbg');
+}
+
 // ---------- Layout preferences (this device only) ----------
 function setSwapped(on) { document.body.classList.toggle('swapped', on); store.set('bc_swap', on); }
 function restorePrefs() {
@@ -1096,6 +1116,9 @@ function wireUI() {
     const open = store.get('bc_sections') || {}; open[d.dataset.sec] = d.open; store.set('bc_sections', open);
   }));
   $('#swapSides').addEventListener('change', e => setSwapped(e.target.checked));
+  $('#themeGrid').addEventListener('click', e => { const b = e.target.closest('[data-theme]'); if (b) { window.setTheme(b.dataset.theme); renderThemes(); } });
+  $('#themeAnim').addEventListener('change', e => { window.setThemeAnim(e.target.checked); renderThemes(); });
+  $('#themePlain').addEventListener('change', e => { window.setThemePlain(e.target.checked); renderThemes(); });
   $('#showBills').addEventListener('change', e => { state.showBills = e.target.checked; store.set('bc_bills', state.showBills); renderEntries(); });
   $('#addPerson').addEventListener('click', () => openPerson());
   $('#personForm').addEventListener('submit', savePersonForm);

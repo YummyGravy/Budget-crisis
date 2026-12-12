@@ -10,8 +10,11 @@
   <link rel="icon" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="themes.css">
+  <script src="themes.js"></script>
 </head>
 <body data-view="home">
+  <div id="wx" aria-hidden="true"></div>
 
   <!-- ===== Sign in ===== -->
   <section id="gate" class="login" hidden>
@@ -140,10 +143,18 @@
       <section id="settings" class="stack">
         <details class="card section" data-sec="appearance" open>
           <summary><h2>Appearance</h2></summary>
-          <div class="set-row">
-            <div><div>Theme</div><div class="muted small">More themes are coming.</div></div>
-            <select disabled><option>Default</option></select>
+          <div class="set-row" style="border-bottom:0;padding-bottom:0">
+            <div><div>Theme</div><div class="muted small" id="themeNow"></div></div>
           </div>
+          <div id="themeGrid" class="theme-grid" role="group" aria-label="Themes"></div>
+          <label class="set-row toggle-row">
+            <div><div>Animated backgrounds</div><div class="muted small">Themes marked ⚡ move. Off saves battery.</div></div>
+            <input type="checkbox" id="themeAnim" class="switch">
+          </label>
+          <label class="set-row toggle-row">
+            <div><div>Plain background</div><div class="muted small">Keep the theme's colours, drop its background art.</div></div>
+            <input type="checkbox" id="themePlain" class="switch">
+          </label>
           <label class="set-row toggle-row">
             <div><div>Swap sides</div><div class="muted small">Entries on the left, totals on the right (wide screens).</div></div>
             <input type="checkbox" id="swapSides" class="switch">
@@ -302,6 +313,7 @@
 
   <script src="config.js"></script>
   <script src="https://accounts.google.com/gsi/client" async></script>
+  <script src="themes-fx.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
