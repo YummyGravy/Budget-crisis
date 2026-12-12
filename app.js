@@ -440,6 +440,7 @@ async function waitFor(test, ms = 10000) {
 
 async function boot() {
   wireUI();
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   if (!CFG.googleClientId || /YOUR_/.test(CFG.googleClientId + CFG.googleApiKey + CFG.googleProjectNumber)) {
     return notice('Setup isn\'t finished: config.js still needs your Google Client ID, API key and project number.');
   }
