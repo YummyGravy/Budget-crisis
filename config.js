@@ -1,7 +1,7 @@
 // Google settings for Budget Crisis (from Google Cloud Console).
-// None of these are passwords: they only work from your GitHub Pages address.
+// None of these are passwords: they only work from https://yummygravy.github.io
 window.BUDGET_CONFIG = {
-  googleClientId: 'YOUR_CLIENT_ID.apps.googleusercontent.com',
-  googleApiKey: 'YOUR_API_KEY',
-  googleProjectNumber: 'YOUR_PROJECT_NUMBER',
+  googleClientId: '236318419880-8iv7r4kocg185tlkup04i9vaahp5aka0.apps.googleusercontent.com',
+  googleApiKey: 'AIzaSyAkyZyGTLy8aD_UmeF-j5YBQDyF2e_Bxv4',
+  googleProjectNumber: '236318419880',
 };
