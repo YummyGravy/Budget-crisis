@@ -3,9 +3,20 @@
 'use strict';
 
 // ---------- Constants ----------
-const PEOPLE = ['Matt', 'Taylor'];
-const PAYERS = ['Matt', 'Taylor', 'Joint'];
-const CATEGORIES = ['Groceries', 'Dining', 'Gas & Auto', 'Travel', 'Home', 'Bills', 'Loans', 'Kids', 'Shopping', 'Fun', 'Misc'];
+const DEFAULT_CATEGORIES = ['Groceries', 'Grocery Shopping', 'Dining', 'Gas & Auto', 'Travel', 'Home', 'Bills', 'Loans', 'Kids', 'For The Family', 'Shopping', 'Fun', 'Misc'];
+const NEW_CATEGORIES = ['Grocery Shopping', 'For The Family']; // added to existing files once
+const PALETTE = ['#3d6fb6', '#b4527a', '#c27c2c', '#3f8f63', '#7a5bb5', '#2a8a8f', '#a0522d', '#5f6b7a'];
+const JOINT = 'Joint', JOINT_COLOR = '#8a8a90';
+const RESERVED = ['joint', 'all', 'owed', 'auto', 'import'];
+
+// ---------- People ----------
+const peopleOf = d => (d && Array.isArray(d.people) ? d.people : []);
+const people = () => peopleOf(state.data);
+const names = () => people().map(p => p.name);
+const payers = () => [...names(), JOINT];
+const personByName = n => people().find(p => p.name === n) || null;
+const colorOf = n => (n === JOINT ? JOINT_COLOR : personByName(n)?.color || JOINT_COLOR);
+const dot = n => `<i class="dot" style="background:${colorOf(n)}"></i>`;
 const CATEGORY_RULES = [
   ['Groceries', ['grocery', 'market', 'trader joe', 'publix', 'aldi', 'costco', 'whole foods', 'kroger', 'safeway', 'stop & shop']],
   ['Dining', ['breakfast', 'lunch', 'dinner', 'mcdonald', 'chick-fil-a', 'pizza', 'deli', 'dunkin', 'starbucks', 'restaurant', 'cafe', 'burger', 'taco']],
@@ -31,7 +42,7 @@ const state = {
   transfers: [], recurring: [],
   catMemory: new Map(),      // description (lower) → last category
   descriptions: [],
-  filter: 'All', search: '',
+  filter: 'All', search: '', showBills: false, editingPerson: null,
   editing: null, editingRec: null, catTouched: false,
 };
 
@@ -224,21 +235,36 @@ async function pickSharedFile() {
 // =====================================================================
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const nowIso = () => new Date().toISOString();
-const DEFAULT_SETTINGS = { cycle_income: 0, cycle_start_day: 1, matt_closing_day: 28, taylor_closing_day: 28, reminder_days: 5 };
+const DEFAULT_SETTINGS = { cycle_income: 0, cycle_start_day: 1, reminder_days: 5 };
 
 function normalize(d) {
   d = d && typeof d === 'object' ? d : {};
   d.app = 'budget-crisis'; d.version = 1;
   d.settings = { ...DEFAULT_SETTINGS, ...(d.settings || {}) };
-  d.people = d.people || { Matt: '', Taylor: '' };
+  // People used to be {Matt: email, Taylor: email} with closing days in settings.
+  if (!Array.isArray(d.people)) {
+    const old = d.people && typeof d.people === 'object' ? d.people : { Matt: '', Taylor: '' };
+    d.people = Object.keys(old).map((name, i) => ({
+      name, email: old[name] || '', color: PALETTE[i % PALETTE.length],
+      closing_day: Number(d.settings[name.toLowerCase() + '_closing_day']) || 28,
+    }));
+  }
+  delete d.settings.matt_closing_day; delete d.settings.taylor_closing_day;
+  d.people.forEach((p, i) => { p.color = p.color || PALETTE[i % PALETTE.length]; p.closing_day = Number(p.closing_day) || 28; p.email = p.email || ''; });
+  if (!Array.isArray(d.settings.categories)) d.settings.categories = [...DEFAULT_CATEGORIES];
+  d.settings.categories_added = d.settings.categories_added || [];
+  for (const c of NEW_CATEGORIES) if (!d.settings.categories_added.includes(c)) {
+    if (!d.settings.categories.includes(c)) d.settings.categories.push(c);
+    d.settings.categories_added.push(c);
+  }
   d.purchases = Array.isArray(d.purchases) ? d.purchases : [];
   d.transfers = Array.isArray(d.transfers) ? d.transfers : [];
   d.recurring = Array.isArray(d.recurring) ? d.recurring : [];
   return d;
 }
-function newFileData(settings) { return normalize({ settings }); }
+function newFileData(settings, starters) { return normalize({ settings, people: starters }); }
 
-function cleanPurchase(row, locked) {
+function cleanPurchase(row, locked, d) {
   const out = {
     purchase_date: String(row.purchase_date || ''), description: String(row.description || '').trim(),
     category: String(row.category || 'Misc').trim() || 'Misc', notes: String(row.notes || '').trim() || null,
@@ -248,7 +274,7 @@ function cleanPurchase(row, locked) {
   if (!locked) {
     out.amount = round2(Number(row.amount)); out.payer = row.payer;
     if (!Number.isFinite(out.amount) || out.amount === 0) throw new Error('Enter an amount.');
-    if (!PAYERS.includes(out.payer)) throw new Error('Pick who paid.');
+    if (![...peopleOf(d).map(p => p.name), JOINT].includes(out.payer)) throw new Error('Pick who paid.');
   }
   return out;
 }
@@ -260,11 +286,11 @@ const findIn = (list, id, what = 'That entry') => {
 
 const ops = {
   addPurchase(d, row, me) {
-    const c = cleanPurchase(row, false);
+    const c = cleanPurchase(row, false, d);
     d.purchases.push({ id: newId(), ...c, settled: c.payer === 'Joint', transfer_id: null, recurring_id: null, recurring_cycle: null, created_by: me, created_at: nowIso() });
   },
   updatePurchase(d, id, row) {
-    const p = findIn(d.purchases, id), locked = !!p.transfer_id, c = cleanPurchase(row, locked);
+    const p = findIn(d.purchases, id), locked = !!p.transfer_id, c = cleanPurchase(row, locked, d);
     const wasJoint = p.payer === 'Joint';
     Object.assign(p, c, { updated_at: nowIso() });
     if (!locked) { if (p.payer === 'Joint') p.settled = true; else if (wasJoint) p.settled = false; }
@@ -275,6 +301,7 @@ const ops = {
     d.purchases = d.purchases.filter(x => x.id !== id);
   },
   recordTransfer(d, person, through, me) {
+    if (!d.people.some(p => p.name === person)) throw new Error(`${person} isn't one of the people in this file.`);
     const items = d.purchases.filter(p => p.payer === person && !p.settled && p.purchase_date <= through);
     const amount = sum(items);
     if (!items.length || amount === 0) throw new Error(`Nothing is owed to ${person} right now.`);
@@ -302,10 +329,45 @@ const ops = {
   deleteRecurring(d, id) { findIn(d.recurring, id, 'That bill'); d.recurring = d.recurring.filter(r => r.id !== id); },
   saveSettings(d, s) { Object.assign(d.settings, s); },
   claimPerson(d, name, email) {
-    if (d.people[name] && d.people[name] !== email) throw new Error(`${name} is already linked to another Google account.`);
-    for (const k of Object.keys(d.people)) if (d.people[k] === email) d.people[k] = '';
-    d.people[name] = email;
+    const p = d.people.find(x => x.name === name);
+    if (!p) throw new Error(`${name} isn't in this file anymore.`);
+    if (p.email && p.email !== email) throw new Error(`${name} is already linked to another Google account.`);
+    d.people.forEach(x => { if (x.email === email) x.email = ''; });
+    p.email = email;
   },
+  savePerson(d, oldName, row) {
+    const name = String(row.name || '').trim().replace(/\s+/g, ' '), day = Number(row.closing_day);
+    if (!name) throw new Error('Enter a name.');
+    if (RESERVED.includes(name.toLowerCase())) throw new Error(`"${name}" is used by the app. Pick another name.`);
+    if (d.people.some(p => p.name.toLowerCase() === name.toLowerCase() && p.name !== oldName)) throw new Error(`There's already someone called ${name}.`);
+    if (!(day >= 1 && day <= 31)) throw new Error('Closing day must be 1–31.');
+    if (!oldName) {
+      const used = new Set(d.people.map(p => p.color));
+      d.people.push({ name, email: '', closing_day: day, color: PALETTE.find(c => !used.has(c)) || PALETTE[d.people.length % PALETTE.length] });
+      return;
+    }
+    const p = d.people.find(x => x.name === oldName);
+    if (!p) throw new Error(`${oldName} no longer exists. It may have been changed on the other phone.`);
+    if (name !== oldName) { // rename everywhere
+      for (const list of [d.purchases, d.transfers, d.recurring]) list.forEach(x => { if (x.payer === oldName) x.payer = name; });
+    }
+    p.name = name; p.closing_day = day;
+  },
+  removePerson(d, name, myEmail) {
+    const p = d.people.find(x => x.name === name);
+    if (!p) return;
+    if (p.email && p.email === myEmail) throw new Error('You can\'t remove yourself.');
+    const used = d.purchases.some(x => x.payer === name) || d.transfers.some(x => x.payer === name) || d.recurring.some(x => x.payer === name);
+    if (used) throw new Error(`${name} has entries or bills, so they can't be removed. You can rename them instead.`);
+    d.people = d.people.filter(x => x.name !== name);
+  },
+  addCategory(d, name) {
+    name = String(name || '').trim().replace(/\s+/g, ' ');
+    if (!name) throw new Error('Enter a category name.');
+    if (d.settings.categories.some(c => c.toLowerCase() === name.toLowerCase())) throw new Error(`${name} is already a category.`);
+    d.settings.categories.push(name);
+  },
+  removeCategory(d, name) { d.settings.categories = d.settings.categories.filter(c => c !== name); },
   // Enters recurring bills whose day has arrived (current + previous cycle).
   postDue(d, today) {
     const sd = d.settings.cycle_start_day, cur = cycleStartWith(today, sd);
@@ -337,7 +399,7 @@ function useData(d, version) {
 function derive() {
   const d = state.data;
   state.settings = d.settings;
-  state.me = Object.keys(d.people).find(k => d.people[k] && d.people[k] === state.email) || state.me;
+  state.me = d.people.find(p => p.email && p.email === state.email)?.name || null;
   if (!state.cycleStart) state.cycleStart = cycleStartFor(todayISO());
   const cs = state.cycleStart, ce = cycleEnd(cs);
   const byDateDesc = (a, b) => (a.purchase_date < b.purchase_date ? 1 : a.purchase_date > b.purchase_date ? -1 : (a.created_at < b.created_at ? 1 : -1));
@@ -440,7 +502,8 @@ async function waitFor(test, ms = 10000) {
 
 async function boot() {
   wireUI();
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  // Needed for Chrome's "Install app" (and lets the app open with weak signal).
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
   if (!CFG.googleClientId || /YOUR_/.test(CFG.googleClientId + CFG.googleApiKey + CFG.googleProjectNumber)) {
     return notice('Setup isn\'t finished: config.js still needs your Google Client ID, API key and project number.');
   }
@@ -479,7 +542,7 @@ async function connect() {
   if (!state.fileId) { show('onboard'); return; }
   store.set(LS.file, state.fileId);
   await loadData();
-  if (!state.me || state.data.people[state.me] !== state.email) { state.me = null; derive(); return showWho(); }
+  if (!state.me) return showWho();
   show('app'); go(document.body.dataset.view || 'home');
   refresh({ post: true });
 }
@@ -497,12 +560,13 @@ async function createNewFile(btn) {
   const income = parseMoney($('#setIncome').value), mc = Number($('#setMattDay').value), tc = Number($('#setTaylorDay').value);
   if (!Number.isFinite(income) || income < 0) return toast('Enter the joint income per cycle.', true);
   if (!(mc >= 1 && mc <= 31) || !(tc >= 1 && tc <= 31)) return toast('Closing days must be 1–31.', true);
-  const settings = { cycle_income: income, matt_closing_day: mc, taylor_closing_day: tc, cycle_start_day: mc >= 28 ? 1 : mc + 1 };
+  const settings = { cycle_income: income, cycle_start_day: mc >= 28 ? 1 : mc + 1 };
+  const starters = [{ name: 'Matt', email: '', closing_day: mc, color: PALETTE[0] }, { name: 'Taylor', email: '', closing_day: tc, color: PALETTE[1] }];
   btn.disabled = true; btn.textContent = 'Creating…';
   try {
     await tok;
     const id = await createDriveFile({ name: FILE_NAME, mimeType: 'application/json', description: 'Data for the Budget Crisis app. Don\'t edit by hand.' },
-      JSON.stringify(newFileData(settings)), 'application/json');
+      JSON.stringify(newFileData(settings, starters)), 'application/json');
     state.fileId = id; store.set(LS.file, id);
     if (email) { try { await shareFile(id, email); toast(`Shared with ${email}`); } catch (e) { toast('Created the file, but sharing failed: ' + friendlyError(e), true); } }
     await connect();
@@ -522,8 +586,8 @@ async function openShared(btn) {
 function showWho() {
   const d = state.data;
   $('#whoEmail').textContent = state.email;
-  $('#whoButtons').innerHTML = PEOPLE.map(n => {
-    const taken = d.people[n] && d.people[n] !== state.email;
+  $('#whoButtons').innerHTML = names().map(n => {
+    const taken = personByName(n).email && personByName(n).email !== state.email;
     return `<button class="btn ${taken ? '' : 'primary'}" data-claim="${n}" ${taken ? 'disabled' : ''}>I'm ${n}${taken ? ' (taken)' : ''}</button>`;
   }).join('');
   show('who');
@@ -560,11 +624,11 @@ function renderCycleNav() {
 }
 
 function owedFor(person) { return state.open.filter(p => p.payer === person); }
-function closingDay(person) { return person === 'Matt' ? state.settings.matt_closing_day : state.settings.taylor_closing_day; }
+function closingDay(person) { return personByName(person)?.closing_day || 28; }
 
 function renderReminders() {
   const today = todayISO(); const out = [];
-  for (const person of PEOPLE) {
+  for (const person of names()) {
     const amt = sum(owedFor(person)); if (amt <= 0) continue;
     const close = nextClosing(closingDay(person), today); const days = daysBetween(today, close);
     if (days <= state.settings.reminder_days) {
@@ -581,19 +645,27 @@ function renderReminders() {
 
 function renderOwed() {
   const today = todayISO();
-  $('#owed').innerHTML = PEOPLE.map(person => {
+  const cards = names().map(person => {
     const items = owedFor(person); const amt = sum(items);
     const close = nextClosing(closingDay(person), today); const days = daysBetween(today, close);
     const due = amt > 0 && days <= state.settings.reminder_days;
-    const label = amt < 0 ? `${person} owes joint` : `${items.length} purchase${items.length === 1 ? '' : 's'}`;
+    const label = amt < 0 ? `${esc(person)} owes joint` : `${items.length} purchase${items.length === 1 ? '' : 's'}`;
     return `<div class="owed ${due ? 'due' : ''}">
-      <div class="who"><i class="dot ${person}"></i>${person}</div>
+      <div class="who">${dot(person)}${esc(person)}</div>
       <div class="amt money ${amt < 0 ? 'neg' : ''}">${money(Math.abs(amt))}</div>
       <div class="meta">${amt === 0 ? 'All paid back' : label}</div>
       <div class="meta">Card closes ${fmtDate(close)}${days === 0 ? ' (today)' : ` · ${days}d`}</div>
-      <button class="btn small ${due ? 'primary' : ''}" data-transfer="${person}" ${amt === 0 ? 'disabled' : ''}>Record transfer</button>
+      <button class="btn small ${due ? 'primary' : ''}" data-transfer="${esc(person)}" ${amt === 0 ? 'disabled' : ''}>Record transfer</button>
     </div>`;
-  }).join('');
+  });
+  const joint = state.purchases.filter(p => p.payer === JOINT);
+  cards.push(`<div class="owed joint">
+      <div class="who">${dot(JOINT)}${JOINT}</div>
+      <div class="amt money">${money(sum(joint))}</div>
+      <div class="meta">Paid straight from joint</div>
+      <div class="meta">${joint.length} entr${joint.length === 1 ? 'y' : 'ies'} this cycle</div>
+    </div>`);
+  $('#owed').innerHTML = cards.join('');
 }
 
 function upcomingRecurring() {
@@ -612,7 +684,7 @@ function renderSummary() {
   const projected = round2(left - upAmt);
   const pct = x => Math.max(0, Math.min(100, (x / Math.max(income, spent + upAmt, 1)) * 100));
   const over = spent > income;
-  const byPayer = PAYERS.map(p => `<span><i class="dot ${p}"></i>${p} ${usd0.format(sum(state.purchases.filter(x => x.payer === p)))}</span>`).join('');
+  const byPayer = payers().map(p => `<span>${dot(p)}${esc(p)} ${usd0.format(sum(state.purchases.filter(x => x.payer === p)))}</span>`).join('');
   $('#summary').innerHTML = `
     <div class="sum-grid">
       <div><div class="k">Spent</div><div class="v money">${usd0.format(spent)}</div></div>
@@ -649,26 +721,39 @@ function renderCats() {
 }
 
 function renderEntries() {
-  const chips = ['All', 'Matt', 'Taylor', 'Joint', 'Owed'];
-  $('#chips').innerHTML = chips.map(c => `<button class="chip ${state.filter === c ? 'on' : ''}" data-chip="${c}">${c}</button>`).join('');
+  const chips = ['All', ...payers(), 'Owed'];
+  if (!chips.includes(state.filter)) state.filter = 'All';
+  $('#chips').innerHTML = chips.map(c => `<button class="chip ${state.filter === c ? 'on' : ''}" data-chip="${esc(c)}">${esc(c)}</button>`).join('');
+  $('#showBills').checked = state.showBills;
   const q = state.search.trim().toLowerCase();
-  const rows = state.purchases.filter(p =>
-    (state.filter === 'All' || (state.filter === 'Owed' ? (!p.settled && p.payer !== 'Joint') : p.payer === state.filter)) &&
-    (!q || `${p.description} ${p.category} ${p.notes || ''}`.toLowerCase().includes(q)));
-  $('#entryCount').textContent = `${rows.length} · ${money(sum(rows))}`;
-  if (!rows.length) { $('#list').innerHTML = '<div class="empty">No entries.</div>'; return; }
+  const match = p => (state.filter === 'All' || (state.filter === 'Owed' ? (!p.settled && p.payer !== JOINT) : p.payer === state.filter)) &&
+    (!q || `${p.description} ${p.category} ${p.notes || ''}`.toLowerCase().includes(q));
+  const rows = state.purchases.filter(match);
+  const upcoming = state.showBills && state.filter !== 'Owed'
+    ? upcomingRecurring().filter(match).map(r => ({ ...r, purchase_date: r.due, upcoming: true })) : [];
+  $('#entryCount').textContent = `${rows.length} · ${money(sum(rows))}` + (upcoming.length ? ` · ${upcoming.length} upcoming` : '');
+  const all = [...rows, ...upcoming].sort((a, b) => (a.purchase_date < b.purchase_date ? 1 : a.purchase_date > b.purchase_date ? -1 : (a.upcoming ? -1 : 0) - (b.upcoming ? -1 : 0)));
+  if (!all.length) { $('#list').innerHTML = '<div class="empty">No entries.</div>'; return; }
   let html = '', day = null;
-  const dayTotals = new Map(); rows.forEach(p => dayTotals.set(p.purchase_date, round2((dayTotals.get(p.purchase_date) || 0) + Number(p.amount))));
-  for (const p of rows) {
+  const dayTotals = new Map(); all.forEach(p => dayTotals.set(p.purchase_date, round2((dayTotals.get(p.purchase_date) || 0) + Number(p.amount))));
+  for (const p of all) {
     if (p.purchase_date !== day) {
       day = p.purchase_date;
       html += `<div class="day"><span>${fmtDate(day, { weekday: 'short', month: 'short', day: 'numeric' })}</span><span class="money">${money(dayTotals.get(day))}</span></div>`;
     }
-    const owed = !p.settled && p.payer !== 'Joint';
+    if (p.upcoming) {
+      html += `<button class="entry upcoming" data-rec="${p.id}">
+        ${dot(p.payer)}
+        <div><div class="t">${esc(p.description)}</div><div class="s">${esc(p.category)} · ${esc(p.payer)} · recurring bill</div></div>
+        <div class="r"><span class="money">${money(p.amount)}</span><span class="badge soon">upcoming</span></div>
+      </button>`;
+      continue;
+    }
+    const owed = !p.settled && p.payer !== JOINT;
     html += `<button class="entry" data-edit="${p.id}">
-      <i class="dot ${p.payer}"></i>
+      ${dot(p.payer)}
       <div><div class="t">${esc(p.description)}</div>
-        <div class="s">${esc(p.category)} · ${p.payer}${p.notes ? ' · ' + esc(p.notes) : ''}</div></div>
+        <div class="s">${esc(p.category)} · ${esc(p.payer)}${p.notes ? ' · ' + esc(p.notes) : ''}</div></div>
       <div class="r"><span class="money ${p.amount < 0 ? 'pos' : ''}">${p.amount < 0 ? '−' + money(-p.amount) : money(p.amount)}</span>
         ${owed ? '<span class="badge">owed</span>' : p.recurring_id ? '<span class="badge auto">auto</span>' : ''}</div>
     </button>`;
@@ -679,8 +764,8 @@ function renderEntries() {
 function renderTransfers() {
   const latest = {}; for (const t of state.transfers) if (!latest[t.payer]) latest[t.payer] = t.id;
   $('#transfers').innerHTML = state.transfers.length ? state.transfers.map(t => `<div class="item">
-      <i class="dot ${t.payer}"></i>
-      <div class="grow">${t.payer}<div class="muted small">${fmtDate(t.transfer_date, { month: 'short', day: 'numeric', year: 'numeric' })}</div></div>
+      ${dot(t.payer)}
+      <div class="grow">${esc(t.payer)}<div class="muted small">${fmtDate(t.transfer_date, { month: 'short', day: 'numeric', year: 'numeric' })}</div></div>
       <span class="money">${money(t.amount)}</span>
       ${latest[t.payer] === t.id ? `<button class="btn small" data-undo="${t.id}">Undo</button>` : ''}
     </div>`).join('') : '<div class="empty">No transfers recorded yet.</div>';
@@ -689,25 +774,44 @@ function renderTransfers() {
 function renderRecurring() {
   const ord = n => n + ([11, 12, 13].includes(n % 100) ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] || 'th'));
   $('#recurringList').innerHTML = state.recurring.length ? state.recurring.map(r => `<button class="item ${r.active ? '' : 'off'}" data-rec="${r.id}">
-      <i class="dot ${r.payer}"></i>
-      <div class="grow">${esc(r.description)}<div class="muted small">${ord(r.day_of_month)} · ${r.payer} · ${esc(r.category)}${r.active ? '' : ' · paused'}</div></div>
+      ${dot(r.payer)}
+      <div class="grow">${esc(r.description)}<div class="muted small">${ord(r.day_of_month)} · ${esc(r.payer)} · ${esc(r.category)}${r.active ? '' : ' · paused'}</div></div>
       <span class="money">${money(r.amount)}</span></button>`).join('')
     : '<div class="empty">No recurring bills.</div>';
+  const active = state.recurring.filter(r => r.active);
+  $('#recurringCount').textContent = active.length ? `${active.length} active · ${money(sum(active))}/cycle` : '';
 }
 
 function renderSettings() {
   const f = $('#settingsForm');
   if (!f.contains(document.activeElement))
-    for (const k of ['cycle_income', 'cycle_start_day', 'matt_closing_day', 'taylor_closing_day', 'reminder_days']) f.elements[k].value = state.settings[k];
+    for (const k of ['cycle_income', 'cycle_start_day', 'reminder_days']) f.elements[k].value = state.settings[k];
   const owner = state.owner ? (state.owner.emailAddress === state.email ? 'your' : `${state.owner.displayName || state.owner.emailAddress}'s`) : 'a shared';
   $('#backupStatus').innerHTML = `Everything is saved in <b>${esc(FILE_NAME)}</b> in ${esc(owner)} Google Drive. Drive keeps earlier versions of it automatically.
     ${state.fileId ? `<a href="https://drive.google.com/file/d/${encodeURIComponent(state.fileId)}/view" target="_blank" rel="noopener">Open in Drive</a>` : ''}`;
   $('#whoami').textContent = `Signed in as ${state.me || '?'} (${state.email}).`;
+  $('#swapSides').checked = document.body.classList.contains('swapped');
+  // people
+  const ord = n => n + ([11, 12, 13].includes(n % 100) ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] || 'th'));
+  $('#peopleList').innerHTML = people().map(p => `<button class="item" data-person="${esc(p.name)}">
+      ${dot(p.name)}
+      <div class="grow">${esc(p.name)}${p.name === state.me ? ' <span class="muted small">(you)</span>' : ''}
+        <div class="muted small">Card closes on the ${ord(p.closing_day)} · ${p.email ? esc(p.email) : 'hasn\'t signed in yet'}</div></div>
+      <span class="muted">Edit</span></button>`).join('') + `<div class="item">${dot(JOINT)}<div class="grow">${JOINT}<div class="muted small">The shared account</div></div></div>`;
+  // categories
+  const cats = state.settings.categories;
+  $('#catCount').textContent = `${cats.length}`;
+  $('#catList').innerHTML = cats.map(c => `<span class="cat-chip">${esc(c)}<button type="button" data-delcat="${esc(c)}" aria-label="Remove ${esc(c)}">×</button></span>`).join('');
 }
 
 // ---------- Purchase form ----------
+function payerRadios(box, groupName, selected, disabled = false) {
+  const list = payers(); if (selected && !list.includes(selected)) list.push(selected);
+  box.innerHTML = list.map(n => `<label><input type="radio" name="${groupName}" value="${esc(n)}" ${n === selected ? 'checked' : ''} ${disabled ? 'disabled' : ''}><span>${esc(n)}</span></label>`).join('');
+}
 function fillCats(sel, value) {
-  const list = CATEGORIES.includes(value) || !value ? CATEGORIES : [...CATEGORIES, value];
+  const base = state.settings?.categories?.length ? state.settings.categories : DEFAULT_CATEGORIES;
+  const list = base.includes(value) || !value ? [...base] : [...base, value];
   sel.innerHTML = list.map(c => `<option ${c === value ? 'selected' : ''}>${esc(c)}</option>`).join('');
 }
 function openEntry(p = null) {
@@ -717,7 +821,7 @@ function openEntry(p = null) {
   $('#fAmount').value = p ? Math.abs(p.amount).toFixed(2) : '';
   $('#fRefund').checked = p ? p.amount < 0 : false;
   $('#fDesc').value = p?.description || '';
-  $$('#fPayer input').forEach(i => { i.checked = i.value === (p?.payer || state.me); i.disabled = locked; });
+  payerRadios($('#fPayerOpts'), 'payer', p?.payer || state.me, locked);
   fillCats($('#fCat'), p?.category || 'Misc');
   $('#fDate').value = p?.purchase_date || todayISO();
   $('#fNotes').value = p?.notes || '';
@@ -780,7 +884,7 @@ function openRec(r = null) {
   $('#recTitle').textContent = r ? 'Edit recurring bill' : 'New recurring bill';
   $('#rDesc').value = r?.description || ''; $('#rAmount').value = r ? Number(r.amount).toFixed(2) : '';
   $('#rDay').value = r?.day_of_month || ''; $('#rActive').checked = r ? r.active : true;
-  $$('#rPayer input').forEach(i => (i.checked = i.value === (r?.payer || 'Joint')));
+  payerRadios($('#rPayerOpts'), 'rpayer', r?.payer || JOINT);
   fillCats($('#rCat'), r?.category || 'Bills');
   $('#rDelete').hidden = !r;
   $('#recDialog').showModal();
@@ -812,12 +916,10 @@ async function saveSettings(e) {
   const f = e.target.elements;
   const row = {
     cycle_income: parseMoney(f.cycle_income.value), cycle_start_day: Number(f.cycle_start_day.value),
-    matt_closing_day: Number(f.matt_closing_day.value), taylor_closing_day: Number(f.taylor_closing_day.value),
     reminder_days: Number(f.reminder_days.value),
   };
   if (!Number.isFinite(row.cycle_income) || row.cycle_income < 0) return toast('Income must be a number.', true);
   if (!(row.cycle_start_day >= 1 && row.cycle_start_day <= 28)) return toast('Cycle start day must be 1–28.', true);
-  for (const k of ['matt_closing_day', 'taylor_closing_day']) if (!(row[k] >= 1 && row[k] <= 31)) return toast('Closing days must be 1–31.', true);
   if (!(await act(d => ops.saveSettings(d, row)))) return;
   document.activeElement?.blur(); toast('Settings saved');
   state.cycleStart = cycleStartFor(todayISO()); derive(); render();
@@ -865,7 +967,7 @@ async function importCsv(file) {
   const col = (...names) => head.findIndex(h => names.includes(h));
   const cDate = col('date'), cDesc = col('expense', 'description', 'what'), cAmt = col('amount'), cWho = col('owed', 'payer', 'paid by', 'who paid');
   const cPaid = col('paid', 'paid back', 'settled'), cCat = col('category'), cNotes = col('notes'), cDay = col('day', 'day of month'), cStart = col('start', 'start date'), cActive = col('active');
-  const whoOf = v => PAYERS.find(p => p.toLowerCase() === String(v || '').trim().toLowerCase());
+  const whoOf = v => payers().find(p => p.toLowerCase() === String(v || '').trim().toLowerCase());
   let skipped = 0;
 
   if (cDate < 0 && cDay >= 0) { // ----- recurring bills
@@ -949,7 +1051,59 @@ function exportCsv() {
 }
 
 // ---------- Wiring ----------
+// ---------- People ----------
+function openPerson(name = null) {
+  const p = name ? personByName(name) : null;
+  state.editingPerson = p ? p.name : null;
+  $('#personTitle').textContent = p ? `Edit ${p.name}` : 'Add person';
+  $('#pName').value = p?.name || ''; $('#pDay').value = p?.closing_day || '';
+  $('#pEmail').value = ''; $('#pEmailWrap').hidden = !!p?.email;
+  $('#pDelete').hidden = !p || p.email === state.email;
+  $('#pNote').textContent = p
+    ? (p.email ? `Signed in as ${p.email}. Renaming updates all of ${p.name}'s entries, transfers and bills.` : `${p.name} hasn't signed in yet. Share the file with them, then they open the app and choose "Open the file shared with me".`)
+    : 'They get their own "Owed back" card and show up in "Who paid". To use the app themselves, share the file with their Google email; they then open the app and choose "Open the file shared with me".';
+  $('#personDialog').showModal();
+  setTimeout(() => $('#pName').focus(), 50);
+}
+async function savePersonForm(e) {
+  e.preventDefault();
+  const old = state.editingPerson, row = { name: $('#pName').value, closing_day: $('#pDay').value };
+  const email = $('#pEmail').value.trim();
+  if (email && !/^\S+@\S+\.\S+$/.test(email)) return toast('That email doesn\'t look right.', true);
+  if (!(await act(d => ops.savePerson(d, old, row)))) return;
+  $('#personDialog').close();
+  if (email) { try { await shareFile(state.fileId, email); toast(`Saved, and shared the file with ${email}`); } catch (err) { toast('Saved, but sharing failed: ' + friendlyError(err), true); } }
+  else toast('Saved');
+}
+async function removePerson() {
+  const name = state.editingPerson; if (!name) return;
+  if (!(await confirmBox(`Remove ${name}?`, 'Only possible if they have no entries, transfers or bills.', 'Remove'))) return;
+  if (await act(d => ops.removePerson(d, name, state.email))) { $('#personDialog').close(); toast(`Removed ${name}`); }
+}
+
+// ---------- Layout preferences (this device only) ----------
+function setSwapped(on) { document.body.classList.toggle('swapped', on); store.set('bc_swap', on); }
+function restorePrefs() {
+  document.body.classList.toggle('swapped', !!store.get('bc_swap'));
+  state.showBills = !!store.get('bc_bills');
+  const open = store.get('bc_sections') || {};
+  $$('details.section').forEach(d => { if (d.dataset.sec in open) d.open = open[d.dataset.sec]; });
+}
+
 function wireUI() {
+  restorePrefs();
+  $$('details.section').forEach(d => d.addEventListener('toggle', () => {
+    const open = store.get('bc_sections') || {}; open[d.dataset.sec] = d.open; store.set('bc_sections', open);
+  }));
+  $('#swapSides').addEventListener('change', e => setSwapped(e.target.checked));
+  $('#showBills').addEventListener('change', e => { state.showBills = e.target.checked; store.set('bc_bills', state.showBills); renderEntries(); });
+  $('#addPerson').addEventListener('click', () => openPerson());
+  $('#personForm').addEventListener('submit', savePersonForm);
+  $('#pDelete').addEventListener('click', removePerson);
+  $('#catForm').addEventListener('submit', async e => {
+    e.preventDefault(); const name = $('#catNew').value;
+    if (await act(d => ops.addCategory(d, name))) { $('#catNew').value = ''; toast(`Added ${name.trim()}`); }
+  });
   $('#gateBtn').addEventListener('click', e => continueWithGoogle(e.currentTarget));
   $('#syncBtn').addEventListener('click', e => continueWithGoogle(e.currentTarget));
   $('#createBtn').addEventListener('click', e => createNewFile(e.currentTarget));
@@ -989,8 +1143,14 @@ function wireUI() {
   $$('dialog.sheet').forEach(d => d.addEventListener('click', e => { if (e.target === d) d.close(); }));
 
   document.addEventListener('click', e => {
-    const t = e.target.closest('[data-transfer],[data-undo],[data-edit],[data-rec],[data-chip],[data-claim],[data-import]'); if (!t) return;
+    const t = e.target.closest('[data-transfer],[data-undo],[data-edit],[data-rec],[data-chip],[data-claim],[data-import],[data-person],[data-delcat]'); if (!t) return;
     if (t.dataset.import !== undefined) $('#importFile').click();
+    else if (t.dataset.person) openPerson(t.dataset.person);
+    else if (t.dataset.delcat) {
+      const c = t.dataset.delcat;
+      confirmBox(`Remove "${c}"?`, "Entries already in this category keep it; it just won't be offered for new ones.", 'Remove')
+        .then(ok => ok && act(d => ops.removeCategory(d, c)));
+    }
     else if (t.dataset.claim) claim(t.dataset.claim);
     else if (t.dataset.transfer) recordTransfer(t.dataset.transfer);
     else if (t.dataset.undo) undoTransfer(t.dataset.undo);

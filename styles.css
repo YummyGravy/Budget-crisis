@@ -82,15 +82,15 @@ label.check input { width: 18px; height: 18px; accent-color: var(--accent); }
 .card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
 
 /* narrow: one view at a time */
-#dash, #entries, #manage { display: none; }
+#dash, #entries, #manage, #settings { display: none; }
 body[data-view="home"] #dash { display: grid; }
 body[data-view="entries"] #entries { display: grid; }
-body[data-view="manage"] #manage { display: grid; }
+body[data-view="manage"] #manage, body[data-view="settings"] #settings { display: grid; }
 
-.manage { gap: 12px; align-content: start; max-width: 720px; margin: 0 auto; }
+.stack { gap: 12px; align-content: start; max-width: 760px; margin: 0 auto; }
 
 /* ---------- Owed ---------- */
-.owed-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.owed-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(148px, 1fr)); gap: 10px; }
 .owed { border-radius: 12px; background: var(--soft); padding: 12px; display: grid; gap: 4px; }
 .owed .who { font-weight: 600; display: flex; align-items: center; gap: 6px; }
 .owed .amt { font-size: 24px; font-weight: 700; letter-spacing: -.4px; }
@@ -166,7 +166,7 @@ body[data-view="manage"] #manage { display: grid; }
 }
 .tabs-bottom {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 5;
-  display: grid; grid-template-columns: repeat(3, 1fr);
+  display: grid; grid-template-columns: repeat(4, 1fr);
   background: var(--card); border-top: 1px solid var(--line); padding-bottom: var(--safe-b);
 }
 .tabs-bottom button { border: 0; background: none; padding: 8px 0 10px; display: grid; justify-items: center; gap: 1px; font-size: 12px; color: var(--muted); }
@@ -222,15 +222,16 @@ dialog.sheet form { display: grid; gap: 12px; padding: 18px; }
   .toast { bottom: 40px; }
   .overview { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
   body[data-view="home"] #dash, body[data-view="home"] #entries { display: grid; }
-  body[data-view="manage"] .overview { display: none; }
+  body[data-view="manage"] .overview, body[data-view="settings"] .overview { display: none; }
+  body.swapped .overview #entries { order: -1; }
   .entries-card { position: sticky; top: 72px; max-height: calc(100dvh - 92px); display: flex; flex-direction: column; }
   .entries-card .list { overflow-y: auto; min-height: 0; }
-  .manage { grid-template-columns: 1fr 1fr; max-width: 1100px; align-items: start; }
 }
 @media (min-width: 1200px) {
   .overview { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 20px; }
+  body.swapped .overview { grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); }
 }
-body[data-view="manage"] .fab { display: none; }
+body[data-view="manage"] .fab, body[data-view="settings"] .fab { display: none; }
 
 .reminder.backup { background: var(--soft); color: var(--ink); display: flex; align-items: center; justify-content: space-between; gap: 10px; font-weight: 550; }
 
@@ -245,3 +246,50 @@ body[data-view="manage"] .fab { display: none; }
 .sync-banner .btn { flex: none; }
 #refresh { font-size: 19px; }
 a { color: var(--accent); font-weight: 600; }
+
+/* ---------- Collapsible sections ---------- */
+details.section { padding: 0; }
+details.section > summary {
+  list-style: none; cursor: pointer; display: flex; align-items: baseline; gap: 10px; padding: 14px;
+  -webkit-user-select: none; user-select: none;
+}
+details.section > summary::-webkit-details-marker { display: none; }
+details.section > summary h2 { flex: none; }
+details.section > summary .muted { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+details.section > summary::after { content: '⌄'; margin-left: auto; color: var(--muted); font-size: 18px; line-height: 1; transition: transform .15s; }
+details.section[open] > summary::after { transform: rotate(180deg); }
+details.section > :not(summary) { margin-left: 14px; margin-right: 14px; }
+details.section > :last-child { margin-bottom: 14px; }
+.sec-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 4px; margin-bottom: 8px; }
+
+/* ---------- Settings rows ---------- */
+.set-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); color: var(--ink); font-size: 14.5px; }
+.set-row:last-child { border-bottom: 0; }
+.set-row select { width: auto; }
+label.set-row { display: flex; }
+.toggle-row { cursor: pointer; }
+.switch { appearance: none; -webkit-appearance: none; width: 44px; height: 26px; border-radius: 99px; background: var(--line); position: relative; flex: none; padding: 0; border: 0; cursor: pointer; transition: background .15s; }
+.switch::after { content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform .15s; }
+.switch:checked { background: var(--accent); }
+.switch:checked::after { transform: translateX(18px); }
+.switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.bills-toggle { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13.5px; color: var(--ink); margin: -4px 0 10px; }
+
+/* ---------- Categories ---------- */
+.cat-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.cat-chip { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line); border-radius: 99px; padding: 4px 4px 4px 12px; font-size: 13px; background: var(--card); }
+.cat-chip button { border: 0; background: none; color: var(--muted); font-size: 15px; line-height: 1; padding: 2px 6px; border-radius: 99px; }
+.cat-chip button:hover { background: var(--soft); color: var(--neg); }
+.inline-form { display: flex; gap: 8px; }
+.inline-form input { flex: 1; }
+
+/* ---------- Payer choices (any number of people) ---------- */
+.seg { display: block; }
+.seg-opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 6px; }
+
+/* ---------- Upcoming bills in the list ---------- */
+.entry.upcoming { opacity: .62; }
+.entry.upcoming .t { font-style: italic; }
+.badge.soon { background: var(--accent-soft); color: var(--accent); }
+.owed.joint .amt { color: var(--muted); }
+.sec-actions .btn { flex: none; white-space: nowrap; }

@@ -7,8 +7,8 @@
   <meta name="theme-color" content="#f6f5f2" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#121214" media="(prefers-color-scheme: dark)">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="icon" href="icons/icon-192.png">
-  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="icon" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body data-view="home">
@@ -16,7 +16,7 @@
   <!-- ===== Sign in ===== -->
   <section id="gate" class="login" hidden>
     <div class="login-card">
-      <img src="icons/icon-192.png" alt="" class="login-logo">
+      <img src="icon-192.png" alt="" class="login-logo">
       <h1>Budget Crisis</h1>
       <p class="muted">Your data is kept in a file in Google Drive. Sign in with the Google account that has it.</p>
       <button id="gateBtn" class="btn primary">Continue with Google</button>
@@ -68,6 +68,7 @@
       <nav class="tabs-top">
         <button data-go="home">Overview</button>
         <button data-go="manage">Manage</button>
+        <button data-go="settings">Settings</button>
       </nav>
       <div class="cycle-nav">
         <button id="prevCycle" class="icon-btn" aria-label="Previous cycle">‹</button>
@@ -112,6 +113,7 @@
         <section id="entries" class="col">
           <div class="card entries-card">
             <div class="card-head"><h2>Entries</h2><span id="entryCount" class="muted small"></span></div>
+            <label class="toggle-row bills-toggle"><span>Show upcoming bills</span><input type="checkbox" id="showBills" class="switch"></label>
             <div class="filters">
               <div id="chips" class="chips"></div>
               <input id="search" type="search" placeholder="Search" aria-label="Search entries">
@@ -122,32 +124,59 @@
       </div>
 
       <!-- Manage -->
-      <section id="manage" class="manage">
-        <div class="card">
-          <div class="card-head"><h2>Transfers</h2><span class="muted small">joint → person</span></div>
+      <section id="manage" class="stack">
+        <details class="card section" data-sec="transfers" open>
+          <summary><h2>Transfers</h2><span class="muted small">joint → person</span></summary>
           <div id="transfers" class="simple-list"></div>
-        </div>
-
-        <div class="card">
-          <div class="card-head"><h2>Recurring bills</h2><button id="addRecurring" class="btn small">Add</button></div>
-          <p class="muted small">Entered automatically on their day each cycle.</p>
+        </details>
+        <details class="card section" data-sec="recurring" open>
+          <summary><h2>Recurring bills</h2><span id="recurringCount" class="muted small"></span></summary>
+          <div class="sec-actions"><span class="muted small">Entered automatically on their day each cycle.</span><button id="addRecurring" class="btn small">Add bill</button></div>
           <div id="recurringList" class="simple-list"></div>
-        </div>
+        </details>
+      </section>
 
-        <div class="card">
-          <div class="card-head"><h2>Settings</h2></div>
+      <!-- Settings -->
+      <section id="settings" class="stack">
+        <details class="card section" data-sec="appearance" open>
+          <summary><h2>Appearance</h2></summary>
+          <div class="set-row">
+            <div><div>Theme</div><div class="muted small">More themes are coming.</div></div>
+            <select disabled><option>Default</option></select>
+          </div>
+          <label class="set-row toggle-row">
+            <div><div>Swap sides</div><div class="muted small">Entries on the left, totals on the right (wide screens).</div></div>
+            <input type="checkbox" id="swapSides" class="switch">
+          </label>
+        </details>
+
+        <details class="card section" data-sec="people" open>
+          <summary><h2>People</h2><span class="muted small">who pays and gets paid back</span></summary>
+          <div id="peopleList" class="simple-list"></div>
+          <div class="sec-actions"><span class="muted small">Joint is the shared account, so it's always included.</span><button id="addPerson" class="btn small">Add person</button></div>
+        </details>
+
+        <details class="card section" data-sec="budget">
+          <summary><h2>Budget cycle</h2></summary>
           <form id="settingsForm" class="form-grid">
             <label>Joint income per cycle <input name="cycle_income" inputmode="decimal" required></label>
             <label>Cycle starts on day <input name="cycle_start_day" type="number" min="1" max="28" required></label>
-            <label>Matt's closing day <input name="matt_closing_day" type="number" min="1" max="31" required></label>
-            <label>Taylor's closing day <input name="taylor_closing_day" type="number" min="1" max="31" required></label>
-            <label>Remind this many days before closing <input name="reminder_days" type="number" min="0" max="28" required></label>
-            <button class="btn primary" type="submit">Save settings</button>
+            <label>Remind this many days before a card closes <input name="reminder_days" type="number" min="0" max="28" required></label>
+            <button class="btn primary" type="submit">Save</button>
           </form>
-        </div>
+        </details>
 
-        <div class="card">
-          <div class="card-head"><h2>Your data</h2></div>
+        <details class="card section" data-sec="categories">
+          <summary><h2>Categories</h2><span id="catCount" class="muted small"></span></summary>
+          <div id="catList" class="cat-chips"></div>
+          <form id="catForm" class="inline-form">
+            <input id="catNew" placeholder="New category" autocomplete="off" maxlength="30">
+            <button class="btn small" type="submit">Add</button>
+          </form>
+        </details>
+
+        <details class="card section" data-sec="data">
+          <summary><h2>Your data</h2></summary>
           <p class="muted small" id="backupStatus"></p>
           <div class="row-btns">
             <button id="importBtn" class="btn">Import from CSV</button>
@@ -156,15 +185,13 @@
             <button id="exportCsv" class="btn">Download this cycle (CSV)</button>
           </div>
           <p id="copyLink" class="small"></p>
-        </div>
+        </details>
 
-        <div class="card">
-          <div class="card-head"><h2>Account</h2></div>
+        <details class="card section" data-sec="account">
+          <summary><h2>Account</h2></summary>
           <p class="muted" id="whoami"></p>
-          <div class="row-btns">
-            <button id="signOut" class="btn">Sign out</button>
-          </div>
-        </div>
+          <div class="row-btns"><button id="signOut" class="btn">Sign out</button></div>
+        </details>
       </section>
     </main>
 
@@ -173,7 +200,8 @@
     <nav class="tabs-bottom">
       <button data-go="home"><span>◐</span>Overview</button>
       <button data-go="entries"><span>≡</span>Entries</button>
-      <button data-go="manage"><span>⚙</span>Manage</button>
+      <button data-go="manage"><span>⇄</span>Manage</button>
+      <button data-go="settings"><span>⚙</span>Settings</button>
     </nav>
   </div>
 
@@ -193,11 +221,7 @@
       <label>What <input id="fDesc" list="descList" autocomplete="off" required placeholder="Store or item"></label>
       <datalist id="descList"></datalist>
       <fieldset class="seg" id="fPayer">
-        <legend>Who paid</legend>
-        <label><input type="radio" name="payer" value="Matt"><span>Matt</span></label>
-        <label><input type="radio" name="payer" value="Taylor"><span>Taylor</span></label>
-        <label><input type="radio" name="payer" value="Joint"><span>Joint</span></label>
-      </fieldset>
+        <legend>Who paid</legend><div class="seg-opts" id="fPayerOpts"></div></fieldset>
       <div class="two">
         <label>Category <select id="fCat"></select></label>
         <label>Date <input id="fDate" type="date" required></label>
@@ -225,17 +249,35 @@
         <label>Day of month <input id="rDay" type="number" min="1" max="31" required></label>
       </div>
       <fieldset class="seg" id="rPayer">
-        <legend>Who pays</legend>
-        <label><input type="radio" name="rpayer" value="Matt"><span>Matt</span></label>
-        <label><input type="radio" name="rpayer" value="Taylor"><span>Taylor</span></label>
-        <label><input type="radio" name="rpayer" value="Joint"><span>Joint</span></label>
-      </fieldset>
+        <legend>Who pays</legend><div class="seg-opts" id="rPayerOpts"></div></fieldset>
       <div class="two">
         <label>Category <select id="rCat"></select></label>
         <label class="check"><input id="rActive" type="checkbox" checked> Active</label>
       </div>
       <div class="sheet-actions">
         <button type="button" id="rDelete" class="btn danger" hidden>Delete</button>
+        <span class="grow"></span>
+        <button type="button" class="btn" data-close>Cancel</button>
+        <button type="submit" class="btn primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- ===== Person form ===== -->
+  <dialog id="personDialog" class="sheet">
+    <form id="personForm" method="dialog">
+      <div class="sheet-head">
+        <h2 id="personTitle">Add person</h2>
+        <button type="button" class="icon-btn" data-close aria-label="Close">✕</button>
+      </div>
+      <div class="two">
+        <label>Name <input id="pName" required maxlength="20" autocomplete="off"></label>
+        <label>Card closing day <input id="pDay" type="number" min="1" max="31" inputmode="numeric" required></label>
+      </div>
+      <label id="pEmailWrap">Share the file with their Google email (optional) <input id="pEmail" type="email" autocomplete="off"></label>
+      <p id="pNote" class="note"></p>
+      <div class="sheet-actions">
+        <button type="button" id="pDelete" class="btn danger" hidden>Remove</button>
         <span class="grow"></span>
         <button type="button" class="btn" data-close>Cancel</button>
         <button type="submit" class="btn primary">Save</button>
