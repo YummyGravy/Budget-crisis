@@ -327,6 +327,7 @@ html.themed[data-scheme="jammy"]  .card,html.themed[data-scheme="jammy"] .card{b
 @keyframes waves{to{background-position:0 0,240px 100%}}
 @keyframes xcore{50%{opacity:.25;transform:scale(1.15)}}
 @keyframes dcrip{from{--rp:0px}to{--rp:320px}}
+@keyframes dcrip2{from{--rq:0px}to{--rq:260px}}
 @keyframes sgridT{from{transform:perspective(300px) rotateX(62deg) translateY(-40px)}to{transform:perspective(300px) rotateX(62deg) translateY(0)}}
 @keyframes lfall{from{transform:translate3d(0,0,0)}to{transform:translate3d(var(--dx),calc(100vh + 120px),0)}}
 @keyframes lsway{from{transform:translateX(calc(var(--a) * -1)) rotate(-35deg)}to{transform:translateX(var(--a)) rotate(40deg)}}
@@ -335,3 +336,16 @@ html.themed[data-scheme="jammy"]  .card,html.themed[data-scheme="jammy"] .card{b
 @keyframes gflow{from{transform:translate3d(0,0,0)}to{transform:translate3d(0,var(--th),0)}}
 @keyframes tfloat{from{transform:translate3d(0,0,0) rotate(var(--r0))}to{transform:translate3d(var(--dx),calc(100vh + 180px),0) rotate(var(--r1))}}
 @keyframes tbob{from{transform:translateX(-6px) rotate(-6deg)}to{transform:translateX(6px) rotate(6deg)}}
+
+/* ---------- Readability (Budget Crisis) ----------
+   Lyric Buddy makes its panels see-through so the background art shows.
+   Here panels are solid by default; "See-through panels" in Settings brings
+   the Lyric look back. :not(#_) only raises priority over the rules above. */
+html.themed:not(.seethru):not(#_) :is(.card, dialog.sheet) { background-color: color-mix(in srgb, var(--surface) 95%, transparent) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+html.themed:not(.seethru):not(#_) .owed { background-color: color-mix(in srgb, var(--ink) 7%, var(--surface)) !important; }
+html.themed:not(.seethru):not(#_) .owed.due { background-color: color-mix(in srgb, var(--warn) 18%, var(--surface)) !important; }
+html.themed:not(#_) :is(input, select) { background-color: var(--surface) !important; color: var(--ink) !important; }
+html.themed:not(.seethru):not(#_) :is(.chip, .seg span, .btn:not(.primary)) { background-color: var(--surface); }
+html.themed:not(.seethru):not(#_) .topbar { background: color-mix(in srgb, var(--surface) 96%, transparent) !important; }
+html.themed:not(#_) .reminder { background: color-mix(in srgb, var(--warn) 20%, var(--surface)); color: var(--ink); border: 1px solid color-mix(in srgb, var(--warn) 50%, transparent); }
+html.themed:not(#_) .sync-banner { background: color-mix(in srgb, var(--warn) 22%, var(--surface)); color: var(--ink); }

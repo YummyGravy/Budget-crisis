@@ -1099,6 +1099,7 @@ function renderThemes() {
   $('#themeNow').textContent = `Now using ${t ? t[1] : 'Budget Crisis (default)'}. Saved on this phone only.`;
   $('#themeAnim').checked = !document.documentElement.classList.contains('noanim');
   $('#themePlain').checked = document.documentElement.classList.contains('plainbg');
+  $('#themeSee').checked = document.documentElement.classList.contains('seethru');
 }
 
 // ---------- Layout preferences (this device only) ----------
@@ -1119,6 +1120,7 @@ function wireUI() {
   $('#themeGrid').addEventListener('click', e => { const b = e.target.closest('[data-theme]'); if (b) { window.setTheme(b.dataset.theme); renderThemes(); } });
   $('#themeAnim').addEventListener('change', e => { window.setThemeAnim(e.target.checked); renderThemes(); });
   $('#themePlain').addEventListener('change', e => { window.setThemePlain(e.target.checked); renderThemes(); });
+  $('#themeSee').addEventListener('change', e => { window.setThemeSee(e.target.checked); renderThemes(); });
   $('#showBills').addEventListener('change', e => { state.showBills = e.target.checked; store.set('bc_bills', state.showBills); renderEntries(); });
   $('#addPerson').addEventListener('click', () => openPerson());
   $('#personForm').addEventListener('submit', savePersonForm);

@@ -34,8 +34,10 @@ window.setTheme=function(id){
 };
 window.currentTheme=function(){return document.documentElement.classList.contains("themed")?document.documentElement.getAttribute("data-scheme"):"default"};
 window.setThemeAnim=function(on){document.documentElement.classList.toggle("noanim",!on);try{localStorage.setItem("bc_anim",JSON.stringify(on))}catch(e){}if(window.bgCheck)window.bgCheck()};
+window.setThemeSee=function(on){document.documentElement.classList.toggle("seethru",on);try{localStorage.setItem("bc_see",JSON.stringify(on))}catch(e){}};
 window.setThemePlain=function(on){document.documentElement.classList.toggle("plainbg",on);try{localStorage.setItem("bc_plain",JSON.stringify(on))}catch(e){}if(window.bgCheck)window.bgCheck()};
 (function(){function get(k,d){try{var v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}}
   document.documentElement.classList.toggle("noanim",!get("bc_anim",true));
   document.documentElement.classList.toggle("plainbg",!!get("bc_plain",false));
+  document.documentElement.classList.toggle("seethru",!!get("bc_see",false));
   window.setTheme(get("bc_theme","default"));})();
