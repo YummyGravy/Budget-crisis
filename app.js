@@ -1099,6 +1099,21 @@ function renderThemes() {
   $('#themeSee').checked = document.documentElement.classList.contains('seethru');
 }
 
+// ---------- Text size (this device only) ----------
+const TEXT_SIZES = [0.85, 0.92, 1, 1.08, 1.16, 1.25, 1.35, 1.5];
+function applyTextSize(z) {
+  z = TEXT_SIZES.includes(z) ? z : 1;
+  document.documentElement.style.zoom = z === 1 ? '' : String(z);
+  store.set('bc_textsize', z);
+  $$('.fs-val').forEach(el => (el.textContent = Math.round(z * 100) + '%'));
+  $$('[data-fs="-1"]').forEach(b => (b.disabled = z === TEXT_SIZES[0]));
+  $$('[data-fs="1"]').forEach(b => (b.disabled = z === TEXT_SIZES.at(-1)));
+}
+function stepTextSize(dir) {
+  const cur = store.get('bc_textsize') || 1, i = TEXT_SIZES.indexOf(cur);
+  applyTextSize(dir === 0 ? 1 : TEXT_SIZES[Math.min(TEXT_SIZES.length - 1, Math.max(0, (i < 0 ? 2 : i) + dir))]);
+}
+
 // ---------- Layout preferences (this device only) ----------
 function setSwapped(on) { document.body.classList.toggle('swapped', on); store.set('bc_swap', on); }
 function restorePrefs() {
@@ -1110,6 +1125,8 @@ function restorePrefs() {
 
 function wireUI() {
   restorePrefs();
+  applyTextSize(store.get('bc_textsize') || 1);
+  $$('[data-fs]').forEach(b => b.addEventListener('click', () => stepTextSize(Number(b.dataset.fs))));
   $$('details.section').forEach(d => d.addEventListener('toggle', () => {
     const open = store.get('bc_sections') || {}; open[d.dataset.sec] = d.open; store.set('bc_sections', open);
   }));

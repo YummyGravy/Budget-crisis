@@ -1,4 +1,28 @@
-/* Moving backgrounds from Lyric Buddy. Needs <div id="wx"> in the page. */
+/* Animated backgrounds copied from the Theme Kit (theme-kit/theme-effects.js). */
+var $=function(id){return document.getElementById(id)};
+/* Animated theme backgrounds: falling snow/rain/leaves + gravy flow (#wx div), starfield + circuit board (#stars canvas).
+   Needs <div id="wx" aria-hidden="true"></div> and <canvas id="stars" aria-hidden="true"></canvas> as first children of <body>,
+   plus a $ helper: const $=id=>document.getElementById(id). Respects html.noanim (animations off). */
+/* ---------- falling weather: each particle has its own rate ---------- */
+(function(){const box=$("wx");if(!box)return;const de=document.documentElement,R=(a,b)=>a+Math.random()*(b-a);let cur="";
+ function build(id){box.textContent="";
+  if(id==="fall")for(let i=0;i<16;i++){const d=R(11,24),near=Math.random()<.35,s=near?R(26,36):R(14,22),p=document.createElement("span");p.className="lf c"+(i%4);
+   p.style.cssText=`--fps:20;--x:${R(-4,98).toFixed(1)}%;--y:${R(5,85).toFixed(0)}vh;--s:${s.toFixed(0)}px;--d:${d.toFixed(1)}s;--dl:${(-R(0,d)).toFixed(1)}s;--dx:${R(-60,90).toFixed(0)}px;--sw:${R(2.2,4.5).toFixed(1)}s;--a:${R(10,34).toFixed(0)}px;--o:${near?.95:.7}`;
+   p.append(document.createElement("i"));p.style.setProperty('--n',Math.max(1,Math.round(parseFloat(p.style.getPropertyValue('--d'))*20)));if(p.style.getPropertyValue('--sw'))p.style.setProperty('--n2',Math.max(1,Math.round(parseFloat(p.style.getPropertyValue('--sw'))*20)));box.append(p)}
+  if(id==="winter")for(let i=0;i<46;i++){const z=Math.random(),s=2+z*4.5,d=R(9,16)-z*4,p=document.createElement("span");p.className="sf";
+   p.style.cssText=`--fps:20;--x:${R(-3,100).toFixed(1)}%;--y:${R(3,90).toFixed(0)}vh;--s:${s.toFixed(1)}px;--d:${d.toFixed(1)}s;--dl:${(-R(0,d)).toFixed(1)}s;--dx:${R(-50,30).toFixed(0)}px;--sw:${R(2.5,5).toFixed(1)}s;--a:${R(6,18).toFixed(0)}px;--o:${(.55+z*.45).toFixed(2)}`;
+   p.append(document.createElement("i"));p.style.setProperty('--n',Math.max(1,Math.round(parseFloat(p.style.getPropertyValue('--d'))*20)));if(p.style.getPropertyValue('--sw'))p.style.setProperty('--n2',Math.max(1,Math.round(parseFloat(p.style.getPropertyValue('--sw'))*20)));box.append(p)}
+  if(id==="gravy"){["a","b","c"].forEach(k=>{const g=document.createElement("div");g.className="gv "+k;box.append(g)});
+   const lanes=[18,42,64,30,55];for(let i=0;i<5;i++){const d=R(22,38),p=document.createElement("span");p.className="tk";const r0=R(-40,40);
+    p.style.cssText=`--fps:20;--x:${(lanes[i]+R(-5,5)).toFixed(1)}%;--y:${R(10,80).toFixed(0)}vh;--s:${R(56,84).toFixed(0)}px;--d:${d.toFixed(1)}s;--dl:${(-R(0,d)).toFixed(1)}s;--dx:${R(-30,30).toFixed(0)}px;--r0:${r0.toFixed(0)}deg;--r1:${(r0+R(-70,70)).toFixed(0)}deg;--b:${R(1.8,3.2).toFixed(1)}s`;
+    p.append(document.createElement("i"));p.style.setProperty('--n',Math.max(1,Math.round(parseFloat(p.style.getPropertyValue('--d'))*20)));if(p.style.getPropertyValue('--sw'))p.style.setProperty('--n2',Math.max(1,Math.round(parseFloat(p.style.getPropertyValue('--sw'))*20)));box.append(p)}}
+  if(id==="forestrain")for(let i=0;i<80;i++){const z=Math.random(),d=1.15-z*.5+R(-.08,.08),p=document.createElement("span");p.className="rd";
+   p.style.cssText=`--fps:20;--x:${R(-2,125).toFixed(1)}%;--y:${R(3,90).toFixed(0)}vh;--l:${(14+z*20).toFixed(0)}px;--d:${d.toFixed(2)}s;--dl:${(-R(0,d)).toFixed(2)}s;--o:${(.22+z*.45).toFixed(2)}`;p.style.setProperty('--n',Math.max(1,Math.round(parseFloat(p.style.getPropertyValue('--d'))*20)));box.append(p)}
+  if(id==="spring")for(let i=0;i<54;i++){const z=Math.random(),d=1.4-z*.65+R(-.1,.1),p=document.createElement("span");p.className="rd";
+   p.style.cssText=`--fps:20;--x:${R(-2,125).toFixed(1)}%;--y:${R(3,90).toFixed(0)}vh;--l:${(12+z*16).toFixed(0)}px;--d:${d.toFixed(2)}s;--dl:${(-R(0,d)).toFixed(2)}s;--o:${(.28+z*.4).toFixed(2)}`;p.style.setProperty('--n',Math.max(1,Math.round(parseFloat(p.style.getPropertyValue('--d'))*20)));if(p.style.getPropertyValue('--sw'))p.style.setProperty('--n2',Math.max(1,Math.round(parseFloat(p.style.getPropertyValue('--sw'))*20)));box.append(p)}}
+ function sync(){const id=de.getAttribute("data-scheme")||"";if(id===cur)return;cur=id;build(["fall","winter","spring","gravy","forestrain"].includes(id)?id:"")}
+ new MutationObserver(sync).observe(de,{attributes:true,attributeFilter:["data-scheme"]});sync()})();
+
 /* ---------- moving backgrounds: Star Trek stars, Matrix rain ---------- */
 (function(){let cv=null,ctx=null,raf=0,mode="",W=0,H=0,last=0,acc=0,S=[],D=[];const rq=matchMedia("(prefers-reduced-motion: reduce)");
  const still=()=>rq.matches||document.documentElement.classList.contains("noanim");
@@ -44,23 +68,5 @@
  window.bgCheck=check;
  addEventListener("resize",()=>{if(cv){size();if(still())paintStill()}});
  document.addEventListener("visibilitychange",()=>{if(!cv)return;if(document.hidden)cancelAnimationFrame(raf);else restart()});
- check()})();
+ const s0=window.setScheme;window.setScheme=function(id){const t=s0(id);check();return t};window.bgCheck=check;check()})();
 
-
-/* ---------- falling weather: each particle has its own rate ---------- */
-(function(){const box=document.getElementById("wx");if(!box)return;const de=document.documentElement,R=(a,b)=>a+Math.random()*(b-a);let cur="";
- function build(id){box.textContent="";
-  if(id==="fall")for(let i=0;i<16;i++){const d=R(11,24),near=Math.random()<.35,s=near?R(26,36):R(14,22),p=document.createElement("span");p.className="lf c"+(i%4);
-   p.style.cssText=`--fps:20;--x:${R(-4,98).toFixed(1)}%;--y:${R(5,85).toFixed(0)}vh;--s:${s.toFixed(0)}px;--d:${d.toFixed(1)}s;--dl:${(-R(0,d)).toFixed(1)}s;--dx:${R(-60,90).toFixed(0)}px;--sw:${R(2.2,4.5).toFixed(1)}s;--a:${R(10,34).toFixed(0)}px;--o:${near?.95:.7}`;
-   p.append(document.createElement("i"));p.style.setProperty('--n',Math.max(1,Math.round(parseFloat(p.style.getPropertyValue('--d'))*20)));if(p.style.getPropertyValue('--sw'))p.style.setProperty('--n2',Math.max(1,Math.round(parseFloat(p.style.getPropertyValue('--sw'))*20)));box.append(p)}
-  if(id==="winter")for(let i=0;i<46;i++){const z=Math.random(),s=2+z*4.5,d=R(9,16)-z*4,p=document.createElement("span");p.className="sf";
-   p.style.cssText=`--fps:20;--x:${R(-3,100).toFixed(1)}%;--y:${R(3,90).toFixed(0)}vh;--s:${s.toFixed(1)}px;--d:${d.toFixed(1)}s;--dl:${(-R(0,d)).toFixed(1)}s;--dx:${R(-50,30).toFixed(0)}px;--sw:${R(2.5,5).toFixed(1)}s;--a:${R(6,18).toFixed(0)}px;--o:${(.55+z*.45).toFixed(2)}`;
-   p.append(document.createElement("i"));p.style.setProperty('--n',Math.max(1,Math.round(parseFloat(p.style.getPropertyValue('--d'))*20)));if(p.style.getPropertyValue('--sw'))p.style.setProperty('--n2',Math.max(1,Math.round(parseFloat(p.style.getPropertyValue('--sw'))*20)));box.append(p)}
-  if(id==="gravy"){["a","b","c"].forEach(k=>{const g=document.createElement("div");g.className="gv "+k;box.append(g)});
-   const lanes=[18,42,64,30,55];for(let i=0;i<5;i++){const d=R(22,38),p=document.createElement("span");p.className="tk";const r0=R(-40,40);
-    p.style.cssText=`--fps:20;--x:${(lanes[i]+R(-5,5)).toFixed(1)}%;--y:${R(10,80).toFixed(0)}vh;--s:${R(56,84).toFixed(0)}px;--d:${d.toFixed(1)}s;--dl:${(-R(0,d)).toFixed(1)}s;--dx:${R(-30,30).toFixed(0)}px;--r0:${r0.toFixed(0)}deg;--r1:${(r0+R(-70,70)).toFixed(0)}deg;--b:${R(1.8,3.2).toFixed(1)}s`;
-    p.append(document.createElement("i"));p.style.setProperty('--n',Math.max(1,Math.round(parseFloat(p.style.getPropertyValue('--d'))*20)));if(p.style.getPropertyValue('--sw'))p.style.setProperty('--n2',Math.max(1,Math.round(parseFloat(p.style.getPropertyValue('--sw'))*20)));box.append(p)}}
-  if(id==="spring")for(let i=0;i<54;i++){const z=Math.random(),d=1.4-z*.65+R(-.1,.1),p=document.createElement("span");p.className="rd";
-   p.style.cssText=`--fps:20;--x:${R(-2,125).toFixed(1)}%;--y:${R(3,90).toFixed(0)}vh;--l:${(12+z*16).toFixed(0)}px;--d:${d.toFixed(2)}s;--dl:${(-R(0,d)).toFixed(2)}s;--o:${(.28+z*.4).toFixed(2)}`;p.style.setProperty('--n',Math.max(1,Math.round(parseFloat(p.style.getPropertyValue('--d'))*20)));if(p.style.getPropertyValue('--sw'))p.style.setProperty('--n2',Math.max(1,Math.round(parseFloat(p.style.getPropertyValue('--sw'))*20)));box.append(p)}}
- function sync(){const id=de.getAttribute("data-scheme")||"";if(id===cur)return;cur=id;build(["fall","winter","spring","gravy"].includes(id)?id:"")}
- new MutationObserver(sync).observe(de,{attributes:true,attributeFilter:["data-scheme"]});sync()})();

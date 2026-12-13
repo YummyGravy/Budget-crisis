@@ -309,7 +309,12 @@ label.set-row { display: flex; }
 
 /* ---------- Expand / collapse all (Overview) ---------- */
 .view-tools { display: none; justify-content: flex-end; gap: 6px; margin: 0 0 10px; }
-body[data-view="home"] #overviewTools, body[data-view="entries"] #overviewTools { display: flex; }
+.view-tools { display: flex; align-items: center; }
+body:not([data-view="home"]):not([data-view="entries"]) .view-tools .ov-only { display: none; }
+body[data-view="manage"] .view-tools, body[data-view="settings"] .view-tools { max-width: 760px; margin-left: auto; margin-right: auto; }
+.textsize { display: inline-flex; align-items: center; gap: 4px; }
+.textsize .btn sup { font-size: .7em; margin-left: 1px; }
+.textsize .fs-val { min-width: 42px; text-align: center; font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
 
 .brand { display: flex; align-items: center; gap: 8px; }
 .brand-logo { width: 26px; height: 26px; border-radius: 7px; display: none; flex: none; }

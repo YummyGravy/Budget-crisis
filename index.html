@@ -88,9 +88,15 @@
       <button id="syncBtn" class="btn small primary">Continue with Google</button>
     </div>
     <main class="main">
-      <div class="view-tools" id="overviewTools">
-        <button class="btn small" data-allsec="open">Expand all</button>
-        <button class="btn small" data-allsec="close">Collapse all</button>
+      <div class="view-tools">
+        <div class="textsize" role="group" aria-label="Text size">
+          <button class="btn small" data-fs="-1" aria-label="Smaller text">A<sup>−</sup></button>
+          <span class="fs-val" aria-live="polite"></span>
+          <button class="btn small" data-fs="1" aria-label="Larger text">A<sup>+</sup></button>
+        </div>
+        <span class="grow"></span>
+        <button class="btn small ov-only" data-allsec="open">Expand all</button>
+        <button class="btn small ov-only" data-allsec="close">Collapse all</button>
       </div>
       <div class="overview">
         <!-- Dashboard -->
@@ -149,6 +155,15 @@
       <section id="settings" class="stack">
         <details class="card section" data-sec="appearance" open>
           <summary><h2>Appearance</h2></summary>
+          <div class="set-row">
+            <div><div>Text size</div><div class="muted small">Makes everything bigger or smaller on this phone. Also at the top of each screen.</div></div>
+            <div class="textsize" role="group" aria-label="Text size">
+              <button type="button" class="btn small" data-fs="-1" aria-label="Smaller text">A<sup>−</sup></button>
+              <span class="fs-val"></span>
+              <button type="button" class="btn small" data-fs="1" aria-label="Larger text">A<sup>+</sup></button>
+              <button type="button" class="btn small" data-fs="0">Reset</button>
+            </div>
+          </div>
           <div class="set-row" style="border-bottom:0;padding-bottom:0">
             <div><div>Theme</div><div class="muted small" id="themeNow"></div></div>
           </div>
