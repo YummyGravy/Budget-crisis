@@ -1,6 +1,6 @@
 // Makes Budget Crisis installable and lets the app shell open with weak signal.
 // Always tries the network first so updates show up right away.
-const CACHE = 'budget-crisis-drive-v11';
+const CACHE = 'budget-crisis-drive-v12';
 const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'themes.js', 'themes-fx.js', 'themes.css', 'config.js', 'manifest.webmanifest', 'icon-192.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener('activate', e => {
@@ -10,7 +10,7 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return; // database calls go straight to Supabase
-  e.respondWith(fetch(e.request).then(res => {
+  e.respondWith(fetch(e.request, { cache: 'no-cache' }).then(res => {
     const copy = res.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); return res;
   }).catch(() => caches.match(e.request).then(r => r || caches.match('index.html'))));
 });
