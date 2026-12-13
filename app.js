@@ -645,25 +645,22 @@ function renderReminders() {
 
 function renderOwed() {
   const today = todayISO();
+  const whole = n => usd0.format(Math.round(n)); // whole dollars on screen; exact amount on hover and in the transfer dialog
   const cards = names().map(person => {
     const items = owedFor(person); const amt = sum(items);
     const close = nextClosing(closingDay(person), today); const days = daysBetween(today, close);
     const due = amt > 0 && days <= state.settings.reminder_days;
-    const label = amt < 0 ? `${esc(person)} owes joint` : `${items.length} purchase${items.length === 1 ? '' : 's'}`;
+    const what = amt === 0 ? 'All paid back' : amt < 0 ? 'Owes joint' : `${items.length} item${items.length === 1 ? '' : 's'}`;
     return `<div class="owed ${due ? 'due' : ''}">
-      <div class="who">${dot(person)}${esc(person)}</div>
-      <div class="amt money ${amt < 0 ? 'neg' : ''}">${money(Math.abs(amt))}</div>
-      <div class="meta">${amt === 0 ? 'All paid back' : label}</div>
-      <div class="meta">Card closes ${fmtDate(close)}${days === 0 ? ' (today)' : ` · ${days}d`}</div>
+      <div class="o-top"><span class="who">${dot(person)}${esc(person)}</span><span class="amt money ${amt < 0 ? 'neg' : ''}" title="${money(Math.abs(amt))}">${whole(Math.abs(amt))}</span></div>
+      <div class="meta">${what} · closes ${fmtDate(close)}${days === 0 ? ' (today)' : ` · ${days}d`}</div>
       <button class="btn small ${due ? 'primary' : ''}" data-transfer="${esc(person)}" ${amt === 0 ? 'disabled' : ''}>Record transfer</button>
     </div>`;
   });
   const joint = state.purchases.filter(p => p.payer === JOINT);
   cards.push(`<div class="owed joint">
-      <div class="who">${dot(JOINT)}${JOINT}</div>
-      <div class="amt money">${money(sum(joint))}</div>
-      <div class="meta">Paid straight from joint</div>
-      <div class="meta">${joint.length} entr${joint.length === 1 ? 'y' : 'ies'} this cycle</div>
+      <div class="o-top"><span class="who">${dot(JOINT)}${JOINT}</span><span class="amt money" title="${money(sum(joint))}">${whole(sum(joint))}</span></div>
+      <div class="meta">Paid from joint · ${joint.length} entr${joint.length === 1 ? 'y' : 'ies'} this cycle</div>
     </div>`);
   $('#owed').innerHTML = cards.join('');
 }
@@ -1117,6 +1114,10 @@ function wireUI() {
     const open = store.get('bc_sections') || {}; open[d.dataset.sec] = d.open; store.set('bc_sections', open);
   }));
   $('#swapSides').addEventListener('change', e => setSwapped(e.target.checked));
+  $$('[data-allsec]').forEach(b => b.addEventListener('click', () => {
+    const open = b.dataset.allsec === 'open';
+    $$('.overview details.section').forEach(d => { d.open = open; });
+  }));
   $('#themeGrid').addEventListener('click', e => { const b = e.target.closest('[data-theme]'); if (b) { window.setTheme(b.dataset.theme); renderThemes(); } });
   $('#themeAnim').addEventListener('change', e => { window.setThemeAnim(e.target.checked); renderThemes(); });
   $('#themePlain').addEventListener('change', e => { window.setThemePlain(e.target.checked); renderThemes(); });

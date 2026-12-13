@@ -67,17 +67,19 @@
   <!-- ===== App ===== -->
   <div id="app" hidden>
     <header class="topbar">
-      <div class="brand">Budget Crisis</div>
-      <nav class="tabs-top">
-        <button data-go="home">Overview</button>
-        <button data-go="manage">Manage</button>
-        <button data-go="settings">Settings</button>
-      </nav>
+      <div class="brand"><img src="icon-192.png" alt="" class="brand-logo"><span class="brand-name">Budget Crisis</span></div>
       <div class="cycle-nav">
         <button id="prevCycle" class="icon-btn" aria-label="Previous cycle">‹</button>
         <button id="cycleLabel" class="cycle-label" title="Jump to current cycle"></button>
         <button id="nextCycle" class="icon-btn" aria-label="Next cycle">›</button>
+      </div>
+      <div class="top-actions">
+        <nav class="tabs-top">
+          <button data-go="home">Overview</button>
+          <button data-go="manage">Manage</button>
+        </nav>
         <button id="refresh" class="icon-btn" aria-label="Refresh">↻</button>
+        <button class="icon-btn gear" data-go="settings" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
       </div>
     </header>
 
@@ -86,43 +88,47 @@
       <button id="syncBtn" class="btn small primary">Continue with Google</button>
     </div>
     <main class="main">
+      <div class="view-tools" id="overviewTools">
+        <button class="btn small" data-allsec="open">Expand all</button>
+        <button class="btn small" data-allsec="close">Collapse all</button>
+      </div>
       <div class="overview">
         <!-- Dashboard -->
         <section id="dash" class="col">
           <div id="reminders"></div>
 
-          <div class="card">
-            <div class="card-head"><h2>Owed back</h2><span class="muted small">from the joint account</span></div>
+          <details class="card section" data-sec="owed" open>
+            <summary><h2>Owed back</h2><span class="muted small">from the joint account</span></summary>
             <div id="owed" class="owed-grid"></div>
-          </div>
+          </details>
 
-          <div class="card">
-            <div class="card-head"><h2 id="cycleTitle">This cycle</h2><span id="cycleRange" class="muted small"></span></div>
+          <details class="card section" data-sec="cycle" open>
+            <summary><h2 id="cycleTitle">This cycle</h2><span id="cycleRange" class="muted small"></span></summary>
             <div id="summary"></div>
-          </div>
+          </details>
 
-          <div class="card">
-            <div class="card-head"><h2>Cost the most</h2><span class="muted small">share of cycle spending</span></div>
+          <details class="card section" data-sec="biggest" open>
+            <summary><h2>Cost the most</h2><span class="muted small">share of cycle spending</span></summary>
             <ol id="biggest" class="biggest"></ol>
-          </div>
+          </details>
 
-          <div class="card">
-            <div class="card-head"><h2>By category</h2></div>
+          <details class="card section" data-sec="cats" open>
+            <summary><h2>By category</h2></summary>
             <div id="cats" class="cats"></div>
-          </div>
+          </details>
         </section>
 
         <!-- Entries -->
         <section id="entries" class="col">
-          <div class="card entries-card">
-            <div class="card-head"><h2>Entries</h2><span id="entryCount" class="muted small"></span></div>
+          <details class="card section entries-card" data-sec="entries" open>
+            <summary><h2>Entries</h2><span id="entryCount" class="muted small"></span></summary>
             <label class="toggle-row bills-toggle"><span>Show upcoming bills</span><input type="checkbox" id="showBills" class="switch"></label>
             <div class="filters">
               <div id="chips" class="chips"></div>
               <input id="search" type="search" placeholder="Search" aria-label="Search entries">
             </div>
             <div id="list" class="list"></div>
-          </div>
+          </details>
         </section>
       </div>
 
@@ -216,7 +222,6 @@
       <button data-go="home"><span>◐</span>Overview</button>
       <button data-go="entries"><span>≡</span>Entries</button>
       <button data-go="manage"><span>⇄</span>Manage</button>
-      <button data-go="settings"><span>⚙</span>Settings</button>
     </nav>
   </div>
 
