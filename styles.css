@@ -341,6 +341,7 @@ html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
 .main { flex: 1; min-height: 0; overflow: hidden; padding: 0; max-width: 1320px; width: 100%; margin: 0 auto; }
 .tabs-bottom { position: relative; flex: none; }
 .overview { height: 100%; }
+body[data-view="manage"] .overview, body[data-view="settings"] .overview { display: none; }
 #dash, #entries, #manage, #settings { height: 100%; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 #dash, #entries { --pt: 12px; padding: var(--pt) 12px 96px; }
 #manage, #settings { padding: 12px 12px 40px; max-width: 784px; }
@@ -348,9 +349,10 @@ html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
 
 /* Entries: title, switch and filters stay pinned while the list scrolls */
 .entries-card { position: relative; }
-.entries-card > summary { position: sticky; top: calc(-1 * var(--pt)); height: 50px; box-sizing: border-box; z-index: 2; background: inherit; background-color: var(--card); border-radius: var(--radius) var(--radius) 0 0; }
-.entries-card > .bills-toggle, .entries-card > .filters { position: sticky; z-index: 2; background-color: var(--card); }
-.entries-card > .bills-toggle { top: calc(50px - var(--pt)); margin-top: 0; padding: 4px 0 6px; height: 44px; box-sizing: border-box; }
+.entries-card > summary { position: sticky; top: calc(-1 * var(--pt)); height: 50px; box-sizing: border-box; z-index: 2; border-radius: var(--radius) var(--radius) 0 0; }
+.entries-card > summary, .entries-card > .bills-toggle, .entries-card > .filters { background-color: var(--card); }
+.entries-card > .bills-toggle, .entries-card > .filters { position: sticky; z-index: 2; margin-left: 0 !important; margin-right: 0 !important; padding-left: 14px; padding-right: 14px; }
+.entries-card > .bills-toggle { top: calc(50px - var(--pt)); margin-top: 0; padding: 4px 14px 6px; height: 44px; box-sizing: border-box; }
 .entries-card > .filters { top: calc(94px - var(--pt)); padding-bottom: 6px; margin-bottom: 0; }
 
 /* Long lists inside Manage / Settings sections scroll inside the section */

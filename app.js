@@ -1120,7 +1120,7 @@ function syncToggleAll() {
   const b = $('#toggleAll'); if (!b) return;
   const closed = !$$('.overview details.section').some(d => d.open);
   b.classList.toggle('all-closed', closed);
-  const label = closed ? 'Expand all sections' : 'Collapse all sections';
+  const label = closed ? 'Open sections' : 'Collapse all sections';
   b.setAttribute('aria-label', label); b.title = label;
 }
 
@@ -1141,9 +1141,15 @@ function wireUI() {
     const open = store.get('bc_sections') || {}; open[d.dataset.sec] = d.open; store.set('bc_sections', open);
   }));
   $('#swapSides').addEventListener('change', e => setSwapped(e.target.checked));
+  // Overview: only one card in the left column open at a time (Entries is separate)
+  $$('#dash details.section').forEach(d => d.addEventListener('toggle', () => {
+    if (d.open) $$('#dash details.section').forEach(o => { if (o !== d && o.open) o.open = false; });
+  }));
+  { const open = $$('#dash details.section').filter(d => d.open); open.slice(1).forEach(d => { d.open = false; }); }
   $('#toggleAll').addEventListener('click', () => {
     const anyOpen = $$('.overview details.section').some(d => d.open);
-    $$('.overview details.section').forEach(d => { d.open = !anyOpen; });
+    if (anyOpen) $$('.overview details.section').forEach(d => { d.open = false; });
+    else { $('#dash details.section').open = true; $('#entries details.section').open = true; }
     syncToggleAll();
   });
   $$('.overview details.section').forEach(d => d.addEventListener('toggle', syncToggleAll));
