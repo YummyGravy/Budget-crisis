@@ -42,4 +42,4 @@ window.setThemePlain=function(on){document.documentElement.classList.toggle("pla
   document.documentElement.classList.toggle("plainbg",!!get("bc_plain",false));
   document.documentElement.classList.toggle("seethru",!!get("bc_see",false));
   window.setTheme(get("bc_theme","default"));
-  var z=get("bc_textsize",1);if(z&&z!==1)document.documentElement.style.zoom=String(z);})();
+  var z=get("bc_textsize",1);if(z&&z!==1){document.documentElement.style.zoom=String(z);document.documentElement.style.setProperty("--z",String(z));}})();

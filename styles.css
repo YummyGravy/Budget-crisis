@@ -229,8 +229,6 @@ dialog.sheet form { display: grid; gap: 12px; padding: 18px; }
   body[data-view="home"] #dash, body[data-view="home"] #entries { display: grid; }
   body[data-view="manage"] .overview, body[data-view="settings"] .overview { display: none; }
   body.swapped .overview #entries { order: -1; }
-  .entries-card { position: sticky; top: 64px; }
-  .entries-card .list { overflow-y: auto; max-height: calc(100dvh - 290px); }
 }
 @media (min-width: 1200px) {
   .overview { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 20px; }
@@ -330,3 +328,38 @@ body:not([data-view="home"]):not([data-view="entries"]) #toggleAll { display: no
 .switch::after { top: 2px; left: 2px; width: 20px; height: 20px; background: color-mix(in srgb, var(--ink) 55%, transparent); box-shadow: none; }
 .switch:checked { background: var(--accent); border-color: var(--accent); }
 .switch:checked::after { transform: translateX(18px); background: var(--accent-ink, #fff); }
+
+/* =====================================================================
+   Locked screen: the page itself never scrolls. The top bar (and the
+   bottom tabs on a phone) stay put; each column / screen scrolls on its
+   own, and long lists inside sections scroll inside their section.
+   --z is the text-size zoom, so the shell still fits the screen.
+   ===================================================================== */
+html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+#app:not([hidden]) { height: calc(100dvh / var(--z, 1)); display: flex; flex-direction: column; overflow: hidden; }
+.topbar { position: relative; flex: none; }
+.main { flex: 1; min-height: 0; overflow: hidden; padding: 0; max-width: 1320px; width: 100%; margin: 0 auto; }
+.tabs-bottom { position: relative; flex: none; }
+.overview { height: 100%; }
+#dash, #entries, #manage, #settings { height: 100%; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+#dash, #entries { --pt: 12px; padding: var(--pt) 12px 96px; }
+#manage, #settings { padding: 12px 12px 40px; max-width: 784px; }
+.fab { bottom: calc(76px + var(--safe-b)); }
+
+/* Entries: title, switch and filters stay pinned while the list scrolls */
+.entries-card { position: relative; }
+.entries-card > summary { position: sticky; top: calc(-1 * var(--pt)); height: 50px; box-sizing: border-box; z-index: 2; background: inherit; background-color: var(--card); border-radius: var(--radius) var(--radius) 0 0; }
+.entries-card > .bills-toggle, .entries-card > .filters { position: sticky; z-index: 2; background-color: var(--card); }
+.entries-card > .bills-toggle { top: calc(50px - var(--pt)); margin-top: 0; padding: 4px 0 6px; height: 44px; box-sizing: border-box; }
+.entries-card > .filters { top: calc(94px - var(--pt)); padding-bottom: 6px; margin-bottom: 0; }
+
+/* Long lists inside Manage / Settings sections scroll inside the section */
+#transfers, #recurringList, #peopleList { max-height: 46vh; overflow-y: auto; overscroll-behavior: contain; }
+#themeGrid { max-height: 52vh; overflow-y: auto; overscroll-behavior: contain; padding: 2px; }
+
+@media (min-width: 720px) {
+  .overview { display: grid; padding: 0 18px; }
+  #dash, #entries { --pt: 16px; padding: var(--pt) 4px 40px; }
+  #manage, #settings { padding: 16px 18px 40px; }
+  .fab { bottom: 28px; }
+}

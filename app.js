@@ -1104,6 +1104,7 @@ const TEXT_SIZES = [0.85, 0.92, 1, 1.08, 1.16, 1.25, 1.35, 1.5];
 function applyTextSize(z) {
   z = TEXT_SIZES.includes(z) ? z : 1;
   document.documentElement.style.zoom = z === 1 ? '' : String(z);
+  document.documentElement.style.setProperty('--z', String(z));
   store.set('bc_textsize', z);
   $$('.fs-val').forEach(el => (el.textContent = Math.round(z * 100) + '%'));
   $$('[data-fs="-1"]').forEach(b => (b.disabled = z === TEXT_SIZES[0]));
