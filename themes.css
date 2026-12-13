@@ -451,7 +451,8 @@ html.themed:is([data-scheme="dracula"],[data-scheme="frostywheat"],[data-scheme=
 html.themed:is([data-scheme="dracula"],[data-scheme="frostywheat"],[data-scheme="gravy"],[data-scheme="jammy"],[data-scheme="thecount"]) details.section > summary { padding-top: 30px; }
 
 /* Pinned Entries header: same colour as its card in every theme (solid or see-through) */
-html.themed:not(#_) .entries-card > :is(summary, .bills-toggle, .filters) { background-color: var(--surface) !important; background-image: none !important; }
-html.themed.seethru:not(#_) .entries-card > :is(summary, .bills-toggle, .filters) { background-color: color-mix(in srgb, var(--surface) 94%, transparent) !important; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+html.themed:not(#_) .fseg { background: var(--surface); border-color: var(--line); }
+html.themed:not(#_) .fseg button { color: var(--ink); background: transparent; }
+html.themed:not(#_) .fseg button.on, html.themed:not(#_) .search-btn.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 /* Theme fonts with wide figures made amounts look spaced out ("$80 . 00") */
 html.themed .money { font-variant-numeric: normal; }

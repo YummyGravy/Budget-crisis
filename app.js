@@ -720,7 +720,7 @@ function renderCats() {
 function renderEntries() {
   const chips = ['All', ...payers(), 'Owed'];
   if (!chips.includes(state.filter)) state.filter = 'All';
-  $('#chips').innerHTML = chips.map(c => `<button class="chip ${state.filter === c ? 'on' : ''}" data-chip="${esc(c)}">${esc(c)}</button>`).join('');
+  $('#chips').innerHTML = chips.map(c => `<button type="button" class="${state.filter === c ? 'on' : ''}" data-chip="${esc(c)}">${esc(c)}</button>`).join('');
   $('#showBills').checked = state.showBills;
   const q = state.search.trim().toLowerCase();
   const match = p => (state.filter === 'All' || (state.filter === 'Owed' ? (!p.settled && p.payer !== JOINT) : p.payer === state.filter)) &&
@@ -1221,6 +1221,15 @@ function wireUI() {
     else if (t.dataset.chip) { state.filter = t.dataset.chip; renderEntries(); }
   });
   $('#search').addEventListener('input', debounce(e => { state.search = e.target.value; renderEntries(); }, 150));
+  $('#searchBtn').addEventListener('click', () => {
+    const inp = $('#search'), btn = $('#searchBtn');
+    if (inp.hidden) { inp.hidden = false; btn.setAttribute('aria-expanded', 'true'); btn.classList.add('on'); inp.focus(); }
+    else {
+      inp.hidden = true; btn.setAttribute('aria-expanded', 'false'); btn.classList.remove('on');
+      if (inp.value) { inp.value = ''; state.search = ''; renderEntries(); }
+    }
+  });
+  $('#search').addEventListener('keydown', e => { if (e.key === 'Escape') $('#searchBtn').click(); });
 }
 
 boot();

@@ -9,9 +9,9 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=14">
-  <link rel="stylesheet" href="themes.css?v=14">
-  <script src="themes.js?v=14"></script>
+  <link rel="stylesheet" href="styles.css?v=15">
+  <link rel="stylesheet" href="themes.css?v=15">
+  <script src="themes.js?v=15"></script>
 </head>
 <body data-view="home">
   <div id="wx" aria-hidden="true"></div>
@@ -124,8 +124,11 @@
             <summary><h2>Entries</h2><span id="entryCount" class="muted small"></span></summary>
             <label class="toggle-row bills-toggle"><span>Show upcoming bills</span><input type="checkbox" id="showBills" class="switch"></label>
             <div class="filters">
-              <div id="chips" class="chips"></div>
-              <input id="search" type="search" placeholder="Search" aria-label="Search entries">
+              <div class="frow">
+                <div id="chips" class="fseg" role="group" aria-label="Filter entries"></div>
+                <button type="button" id="searchBtn" class="icon-btn search-btn" aria-label="Search entries" aria-expanded="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></button>
+              </div>
+              <input id="search" type="search" placeholder="Search entries" aria-label="Search entries" hidden>
             </div>
             <div id="list" class="list"></div>
           </details>
@@ -329,9 +332,9 @@
 
   <div id="toast" class="toast" role="status" hidden></div>
 
-  <script src="config.js?v=14"></script>
+  <script src="config.js?v=15"></script>
   <script src="https://accounts.google.com/gsi/client" async></script>
-  <script src="themes-fx.js?v=14"></script>
-  <script src="app.js?v=14"></script>
+  <script src="themes-fx.js?v=15"></script>
+  <script src="app.js?v=15"></script>
 </body>
 </html>

@@ -89,7 +89,7 @@ label.check input { width: 18px; height: 18px; accent-color: var(--accent); }
 /* narrow: one view at a time */
 #dash, #entries, #manage, #settings { display: none; }
 body[data-view="home"] #dash { display: grid; }
-body[data-view="entries"] #entries { display: grid; }
+body[data-view="entries"] #entries { display: flex; }
 body[data-view="manage"] #manage, body[data-view="settings"] #settings { display: grid; }
 
 .stack { gap: 12px; align-content: start; max-width: 760px; margin: 0 auto; }
@@ -226,7 +226,8 @@ dialog.sheet form { display: grid; gap: 12px; padding: 18px; }
   .fab { bottom: 28px; right: 28px; }
   .toast { bottom: 40px; }
   .overview { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
-  body[data-view="home"] #dash, body[data-view="home"] #entries { display: grid; }
+  body[data-view="home"] #dash { display: grid; }
+  body[data-view="home"] #entries { display: flex; }
   body[data-view="manage"] .overview, body[data-view="settings"] .overview { display: none; }
   body.swapped .overview #entries { order: -1; }
 }
@@ -342,18 +343,30 @@ html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
 .tabs-bottom { position: relative; flex: none; }
 .overview { height: 100%; }
 body[data-view="manage"] .overview, body[data-view="settings"] .overview { display: none; }
-#dash, #entries, #manage, #settings { height: 100%; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
-#dash, #entries { --pt: 12px; padding: var(--pt) 12px 96px; }
+#dash, #entries, #manage, #settings { height: 100%; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+#dash { --pt: 12px; padding: var(--pt) 12px 96px; }
+#entries { padding: 12px 12px 12px; }
 #manage, #settings { padding: 12px 12px 40px; max-width: 784px; }
 .fab { bottom: calc(76px + var(--safe-b)); }
 
-/* Entries: title, switch and filters stay pinned while the list scrolls */
-.entries-card { position: relative; }
-.entries-card > summary { position: sticky; top: calc(-1 * var(--pt)); height: 50px; box-sizing: border-box; z-index: 2; border-radius: var(--radius) var(--radius) 0 0; }
-.entries-card > summary, .entries-card > .bills-toggle, .entries-card > .filters { background-color: var(--card); }
-.entries-card > .bills-toggle, .entries-card > .filters { position: sticky; z-index: 2; margin-left: 0 !important; margin-right: 0 !important; padding-left: 14px; padding-right: 14px; }
-.entries-card > .bills-toggle { top: calc(50px - var(--pt)); margin-top: 0; padding: 4px 14px 6px; height: 44px; box-sizing: border-box; }
-.entries-card > .filters { top: calc(94px - var(--pt)); padding-bottom: 6px; margin-bottom: 0; }
+/* Entries: the card fills the column; only the list scrolls, so the card's rounded corners always show */
+#entries { overflow: hidden; flex-direction: column; }
+.entries-card[open] { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.entries-card[open]::details-content { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.entries-card > summary, .entries-card > .bills-toggle, .entries-card > .filters { flex: none; }
+.entries-card > .bills-toggle { margin-top: 0; margin-bottom: 8px; }
+.entries-card > .filters { margin-bottom: 0; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.entries-card > #list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; margin: 0 !important; padding: 0 14px 84px; }
+
+/* Filter row: one segmented control across the card, search icon on the right */
+.frow { display: flex; align-items: center; gap: 8px; }
+.fseg { flex: 1; min-width: 0; display: flex; border: 1px solid var(--line); border-radius: 99px; padding: 3px; gap: 2px; background: var(--card); overflow-x: auto; scrollbar-width: none; }
+.fseg::-webkit-scrollbar { display: none; }
+.fseg button { flex: 1 0 auto; border: 0; background: transparent; color: var(--ink); font: inherit; font-size: 14px; padding: 7px 10px; border-radius: 99px; white-space: nowrap; cursor: pointer; }
+.fseg button.on { background: var(--ink); color: var(--bg); font-weight: 600; }
+.search-btn { flex: none; width: 40px; height: 40px; border: 1px solid var(--line); border-radius: 99px; }
+.search-btn.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.filters #search { margin-top: 8px; width: 100%; }
 
 /* Long lists inside Manage / Settings sections scroll inside the section */
 #transfers, #recurringList, #peopleList { max-height: 46vh; overflow-y: auto; overscroll-behavior: contain; }
@@ -361,7 +374,8 @@ body[data-view="manage"] .overview, body[data-view="settings"] .overview { displ
 
 @media (min-width: 720px) {
   .overview { display: grid; padding: 0 18px; }
-  #dash, #entries { --pt: 16px; padding: var(--pt) 4px 40px; }
+  #dash { --pt: 16px; padding: var(--pt) 4px 40px; }
+  #entries { padding: 16px 4px 16px; }
   #manage, #settings { padding: 16px 18px 40px; }
   .fab { bottom: 28px; }
 }
