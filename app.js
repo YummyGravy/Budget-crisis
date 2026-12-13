@@ -1085,8 +1085,8 @@ function renderThemes() {
   const cur = window.currentTheme();
   if (!grid.childElementCount) {
     const tile = (id, name, bg, surf, acc, k) => `<button type="button" data-theme="${id}" aria-label="${esc(name)}">
-      <span class="thp" style="background:${bg}"><i style="background:${surf}"><b style="background:${acc}"></b><u style="background:${k[0]};--o:${k[1]};--w:${k[2]};--z:${k[3]}"></u></i></span>
-      <span class="thn"><span>${esc(name)}${ANIMATED_THEMES.includes(id) ? '<span class="thbat" title="Animated background: uses more battery">⚡</span>' : ''}</span></span></button>`;
+      <span class="thp" style="background:${bg}"><i style="background:${surf}"><b style="background:${acc}"></b><u style="background:${k[0]};--o:${k[1]};--w:${k[2]};--z:${k[3]}"></u></i>${ANIMATED_THEMES.includes(id) ? '<span class="thbat" title="Animated background: uses a bit more battery" aria-label="Animated, uses more battery"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z" fill="currentColor"/></svg></span>' : ''}</span>
+      <span class="thn"><span>${esc(name)}</span></span></button>`;
     grid.innerHTML = tile('default', 'Budget Crisis', '#f6f5f2', '#ffffff', '#2f6f5e', ['#3d6fb6', '#b4527a', '#c27c2c', '#3f8f63'])
       + THEMES.slice().sort((a, b) => a[1].localeCompare(b[1], undefined, { sensitivity: 'base' }))
         .map(t => tile(t[0], t[1], t[3], t[4], t[8], t[13])).join('');

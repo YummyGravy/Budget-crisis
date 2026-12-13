@@ -44,8 +44,9 @@ html.themed.plainbg #wx, html.themed.plainbg #stars { display: none !important; 
 .theme-grid .thp u { position: absolute; left: 8px; bottom: 7px; width: 9px; height: 9px; border-radius: 50%; box-shadow: 13px 0 0 var(--o), 26px 0 0 var(--w), 39px 0 0 var(--z); }
 .theme-grid .thn { display: flex; justify-content: space-between; gap: 4px; padding: 6px 8px 8px; }
 .theme-grid button[aria-pressed="true"] .thn::after { content: "\2713"; color: var(--accent); font-weight: 800; }
-.theme-grid .thbat { margin-left: 4px; }
-html.noanim .theme-grid .thbat { display: none; }
+.theme-grid .thp { position: relative; }
+.theme-grid .thbat { position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; line-height: 1; background: #FFD43B; color: #1d1d1f; box-shadow: 0 1px 3px rgba(0,0,0,.35); }
+html.noanim .theme-grid .thbat { filter: grayscale(1); opacity: .6; }
 
 /* ---------- Everything below is copied from the Theme Kit (theme-kit/themes.css + theme-effects.css), renamed to Budget Crisis's parts ---------- */
 @property --rp{syntax:"<length>";inherits:false;initial-value:0px}
