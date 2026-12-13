@@ -79,6 +79,10 @@
           <button data-go="manage">Manage</button>
         </nav>
         <button id="refresh" class="icon-btn" aria-label="Refresh">↻</button>
+        <button id="toggleAll" class="icon-btn ov-only" aria-label="Collapse all sections" title="Collapse all sections">
+          <svg class="i-collapse" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 20 5-5 5 5"/><path d="m7 4 5 5 5-5"/></svg>
+          <svg class="i-expand" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg>
+        </button>
         <button class="icon-btn gear" data-go="settings" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
       </div>
     </header>
@@ -88,16 +92,6 @@
       <button id="syncBtn" class="btn small primary">Continue with Google</button>
     </div>
     <main class="main">
-      <div class="view-tools">
-        <div class="textsize" role="group" aria-label="Text size">
-          <button class="btn small" data-fs="-1" aria-label="Smaller text">A<sup>−</sup></button>
-          <span class="fs-val" aria-live="polite"></span>
-          <button class="btn small" data-fs="1" aria-label="Larger text">A<sup>+</sup></button>
-        </div>
-        <span class="grow"></span>
-        <button class="btn small ov-only" data-allsec="open">Expand all</button>
-        <button class="btn small ov-only" data-allsec="close">Collapse all</button>
-      </div>
       <div class="overview">
         <!-- Dashboard -->
         <section id="dash" class="col">
@@ -149,6 +143,28 @@
           <div class="sec-actions"><span class="muted small">Entered automatically on their day each cycle.</span><button id="addRecurring" class="btn small">Add bill</button></div>
           <div id="recurringList" class="simple-list"></div>
         </details>
+        <details class="card section" data-sec="people" open>
+          <summary><h2>People</h2><span class="muted small">who pays and gets paid back</span></summary>
+          <div id="peopleList" class="simple-list"></div>
+          <div class="sec-actions"><span class="muted small">Joint is the shared account, so it's always included.</span><button id="addPerson" class="btn small">Add person</button></div>
+        </details>
+        <details class="card section" data-sec="budget">
+          <summary><h2>Budget cycle</h2></summary>
+          <form id="settingsForm" class="form-grid">
+            <label>Joint income per cycle <input name="cycle_income" inputmode="decimal" required></label>
+            <label>Cycle starts on day <input name="cycle_start_day" type="number" min="1" max="28" required></label>
+            <label>Remind this many days before a card closes <input name="reminder_days" type="number" min="0" max="28" required></label>
+            <button class="btn primary" type="submit">Save</button>
+          </form>
+        </details>
+        <details class="card section" data-sec="categories">
+          <summary><h2>Categories</h2><span id="catCount" class="muted small"></span></summary>
+          <div id="catList" class="cat-chips"></div>
+          <form id="catForm" class="inline-form">
+            <input id="catNew" placeholder="New category" autocomplete="off" maxlength="30">
+            <button class="btn small" type="submit">Add</button>
+          </form>
+        </details>
       </section>
 
       <!-- Settings -->
@@ -156,7 +172,7 @@
         <details class="card section" data-sec="appearance" open>
           <summary><h2>Appearance</h2></summary>
           <div class="set-row">
-            <div><div>Text size</div><div class="muted small">Makes everything bigger or smaller on this phone. Also at the top of each screen.</div></div>
+            <div><div>Text size</div><div class="muted small">Makes everything bigger or smaller on this phone.</div></div>
             <div class="textsize" role="group" aria-label="Text size">
               <button type="button" class="btn small" data-fs="-1" aria-label="Smaller text">A<sup>−</sup></button>
               <span class="fs-val"></span>
@@ -186,30 +202,8 @@
           </label>
         </details>
 
-        <details class="card section" data-sec="people" open>
-          <summary><h2>People</h2><span class="muted small">who pays and gets paid back</span></summary>
-          <div id="peopleList" class="simple-list"></div>
-          <div class="sec-actions"><span class="muted small">Joint is the shared account, so it's always included.</span><button id="addPerson" class="btn small">Add person</button></div>
-        </details>
 
-        <details class="card section" data-sec="budget">
-          <summary><h2>Budget cycle</h2></summary>
-          <form id="settingsForm" class="form-grid">
-            <label>Joint income per cycle <input name="cycle_income" inputmode="decimal" required></label>
-            <label>Cycle starts on day <input name="cycle_start_day" type="number" min="1" max="28" required></label>
-            <label>Remind this many days before a card closes <input name="reminder_days" type="number" min="0" max="28" required></label>
-            <button class="btn primary" type="submit">Save</button>
-          </form>
-        </details>
 
-        <details class="card section" data-sec="categories">
-          <summary><h2>Categories</h2><span id="catCount" class="muted small"></span></summary>
-          <div id="catList" class="cat-chips"></div>
-          <form id="catForm" class="inline-form">
-            <input id="catNew" placeholder="New category" autocomplete="off" maxlength="30">
-            <button class="btn small" type="submit">Add</button>
-          </form>
-        </details>
 
         <details class="card section" data-sec="data">
           <summary><h2>Your data</h2></summary>

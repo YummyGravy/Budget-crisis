@@ -1114,6 +1114,15 @@ function stepTextSize(dir) {
   applyTextSize(dir === 0 ? 1 : TEXT_SIZES[Math.min(TEXT_SIZES.length - 1, Math.max(0, (i < 0 ? 2 : i) + dir))]);
 }
 
+// Shows collapse-all while any Overview section is open, expand-all when all are closed.
+function syncToggleAll() {
+  const b = $('#toggleAll'); if (!b) return;
+  const closed = !$$('.overview details.section').some(d => d.open);
+  b.classList.toggle('all-closed', closed);
+  const label = closed ? 'Expand all sections' : 'Collapse all sections';
+  b.setAttribute('aria-label', label); b.title = label;
+}
+
 // ---------- Layout preferences (this device only) ----------
 function setSwapped(on) { document.body.classList.toggle('swapped', on); store.set('bc_swap', on); }
 function restorePrefs() {
@@ -1131,10 +1140,13 @@ function wireUI() {
     const open = store.get('bc_sections') || {}; open[d.dataset.sec] = d.open; store.set('bc_sections', open);
   }));
   $('#swapSides').addEventListener('change', e => setSwapped(e.target.checked));
-  $$('[data-allsec]').forEach(b => b.addEventListener('click', () => {
-    const open = b.dataset.allsec === 'open';
-    $$('.overview details.section').forEach(d => { d.open = open; });
-  }));
+  $('#toggleAll').addEventListener('click', () => {
+    const anyOpen = $$('.overview details.section').some(d => d.open);
+    $$('.overview details.section').forEach(d => { d.open = !anyOpen; });
+    syncToggleAll();
+  });
+  $$('.overview details.section').forEach(d => d.addEventListener('toggle', syncToggleAll));
+  syncToggleAll();
   $('#themeGrid').addEventListener('click', e => { const b = e.target.closest('[data-theme]'); if (b) { window.setTheme(b.dataset.theme); renderThemes(); } });
   $('#themeAnim').addEventListener('change', e => { window.setThemeAnim(e.target.checked); renderThemes(); });
   $('#themePlain').addEventListener('change', e => { window.setThemePlain(e.target.checked); renderThemes(); });

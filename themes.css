@@ -439,7 +439,7 @@ html.themed[data-scheme="synthwave"] body::after,html.themed[data-scheme="nord"]
 html.themed:not(.seethru):not(#_) :is(.card, dialog.sheet) { background-color: color-mix(in srgb, var(--surface) 95%, transparent) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 html.themed:not(.seethru):not(#_) .owed { background-color: color-mix(in srgb, var(--ink) 7%, var(--surface)) !important; }
 html.themed:not(.seethru):not(#_) .owed.due { background-color: color-mix(in srgb, var(--warn) 18%, var(--surface)) !important; }
-html.themed:not(#_) :is(input, select) { background-color: var(--surface) !important; color: var(--ink) !important; }
+html.themed:not(#_) :is(input:not(.switch):not([type="checkbox"]):not([type="radio"]), select) { background-color: var(--surface) !important; color: var(--ink) !important; }
 html.themed:not(.seethru):not(#_) :is(.chip:not(.on), .seg input:not(:checked) + span, .btn:not(.primary)) { background-color: var(--surface); }
 html.themed:not(.seethru):not(#_) .topbar { background: color-mix(in srgb, var(--surface) 96%, transparent) !important; }
 html.themed:not(#_) .reminder { background: color-mix(in srgb, var(--warn) 20%, var(--surface)); color: var(--ink); border: 1px solid color-mix(in srgb, var(--warn) 50%, transparent); }

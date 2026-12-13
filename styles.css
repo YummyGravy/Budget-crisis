@@ -64,11 +64,11 @@ label.check input { width: 18px; height: 18px; accent-color: var(--accent); }
 /* ---------- Top bar ---------- */
 .topbar {
   position: sticky; top: 0; z-index: 5; background: var(--bg);
-  display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 6px; padding: 8px 10px 6px 14px;
+  display: flex; align-items: center; gap: 10px; padding: 8px 10px 6px 14px;
   border-bottom: 1px solid var(--line);
 }
-.topbar .brand { justify-self: start; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.top-actions { justify-self: end; display: flex; align-items: center; gap: 2px; }
+.topbar .brand { flex: none; white-space: nowrap; }
+.top-actions { margin-left: auto; display: flex; align-items: center; gap: 2px; flex: none; }
 .icon-btn.gear { display: inline-flex; align-items: center; justify-content: center; padding: 8px; }
 .icon-btn.gear.on, .icon-btn.gear:hover { color: var(--accent); background: var(--soft); }
 @media (max-width: 400px) { .topbar .brand { font-size: 15px; } .cycle-label { min-width: 0; font-size: 14px; } .topbar .icon-btn { padding: 6px 6px; } }
@@ -76,7 +76,7 @@ label.check input { width: 18px; height: 18px; accent-color: var(--accent); }
 .tabs-top { display: none; gap: 4px; margin-right: 6px; }
 .tabs-top button { border: 0; background: none; padding: 7px 12px; border-radius: 8px; color: var(--muted); font-weight: 550; }
 .tabs-top button.on { background: var(--soft); color: var(--ink); }
-.cycle-nav { justify-self: center; display: flex; align-items: center; }
+.cycle-nav { display: flex; align-items: center; min-width: 0; margin-left: -4px; }
 .cycle-label { border: 0; background: none; font-weight: 600; padding: 6px 4px; min-width: 128px; text-align: center; }
 .cycle-label.past { color: var(--warn); }
 
@@ -309,9 +309,7 @@ label.set-row { display: flex; }
 
 /* ---------- Expand / collapse all (Overview) ---------- */
 .view-tools { display: none; justify-content: flex-end; gap: 6px; margin: 0 0 10px; }
-.view-tools { display: flex; align-items: center; }
-body:not([data-view="home"]):not([data-view="entries"]) .view-tools .ov-only { display: none; }
-body[data-view="manage"] .view-tools, body[data-view="settings"] .view-tools { max-width: 760px; margin-left: auto; margin-right: auto; }
+
 .textsize { display: inline-flex; align-items: center; gap: 4px; }
 .textsize .btn sup { font-size: .7em; margin-left: 1px; }
 .textsize .fs-val { min-width: 42px; text-align: center; font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -319,3 +317,16 @@ body[data-view="manage"] .view-tools, body[data-view="settings"] .view-tools { m
 .brand { display: flex; align-items: center; gap: 8px; }
 .brand-logo { width: 26px; height: 26px; border-radius: 7px; display: none; flex: none; }
 @media (max-width: 520px) { .brand-logo { display: block; } .brand-name { display: none; } }
+
+/* ---------- Expand / collapse all (one icon in the top bar, Overview only) ---------- */
+#toggleAll { display: inline-flex; align-items: center; justify-content: center; padding: 8px; }
+body:not([data-view="home"]):not([data-view="entries"]) #toggleAll { display: none; }
+#toggleAll .i-expand { display: none; }
+#toggleAll.all-closed .i-expand { display: block; }
+#toggleAll.all-closed .i-collapse { display: none; }
+
+/* ---------- Switches: always-visible outline, clear on/off ---------- */
+.switch { border: 2px solid color-mix(in srgb, var(--ink) 50%, transparent); background: transparent; width: 46px; height: 28px; box-sizing: border-box; }
+.switch::after { top: 2px; left: 2px; width: 20px; height: 20px; background: color-mix(in srgb, var(--ink) 55%, transparent); box-shadow: none; }
+.switch:checked { background: var(--accent); border-color: var(--accent); }
+.switch:checked::after { transform: translateX(18px); background: var(--accent-ink, #fff); }
