@@ -30,7 +30,7 @@ const CATEGORY_RULES = [
   ['Fun', ['movie', 'concert', 'game', 'liquor', 'wine', 'brewery']],
 ];
 
-const APP_VERSION = '1.28'; // bump with each release (matches the ?v= number in index.html)
+const APP_VERSION = '1.29'; // bump with each release (matches the ?v= number in index.html)
 // ---------- Setup ----------
 const byName = (a, b) => String(a).localeCompare(String(b), undefined, { sensitivity: 'base' });
 const $ = (s, el = document) => el.querySelector(s);
@@ -1277,6 +1277,40 @@ async function saveCatDialog(e) {
   $('#catDialog').close(); toast(other ? `Merged into ${other}` : `Renamed to ${name}`);
 }
 
+// ---------- Column resize bar (wide screens) ----------
+// --split is the left column's share of the width; saved on this phone.
+function setSplit(frac, save = true) {
+  frac = Math.min(0.7, Math.max(0.28, frac));
+  $('.overview').style.setProperty('--split', (frac * 100).toFixed(1) + '%');
+  $('#colResizer').setAttribute('aria-valuenow', String(Math.round(frac * 100)));
+  if (save) store.set('bc_split', frac);
+}
+function wireResizer() {
+  const bar = $('#colResizer'), ov = $('.overview'); if (!bar) return;
+  const saved = store.get('bc_split'); if (saved) setSplit(saved, false);
+  let lastTap = 0;
+  bar.addEventListener('pointerdown', e => {
+    if (Date.now() - lastTap < 350) { store.del('bc_split'); ov.style.removeProperty('--split'); lastTap = 0; return; } // double-tap: back to default
+    lastTap = Date.now();
+    e.preventDefault(); bar.setPointerCapture(e.pointerId);
+    bar.classList.add('dragging'); document.body.classList.add('resizing');
+    const r = ov.getBoundingClientRect(), pad = parseFloat(getComputedStyle(ov).paddingLeft) || 0;
+    const move = ev => setSplit((ev.clientX - r.left - pad) / (r.width - 2 * pad), false);
+    const up = ev => {
+      bar.removeEventListener('pointermove', move); bar.removeEventListener('pointerup', up); bar.removeEventListener('pointercancel', up);
+      bar.classList.remove('dragging'); document.body.classList.remove('resizing');
+      const v = parseFloat(ov.style.getPropertyValue('--split')); if (v) store.set('bc_split', v / 100);
+    };
+    bar.addEventListener('pointermove', move); bar.addEventListener('pointerup', up); bar.addEventListener('pointercancel', up);
+  });
+  bar.addEventListener('keydown', e => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    const cur = (parseFloat(ov.style.getPropertyValue('--split')) || 45) / 100;
+    setSplit(cur + (e.key === 'ArrowLeft' ? -0.03 : 0.03));
+  });
+}
+
 // ---------- Share this app ----------
 const appUrl = () => location.origin + location.pathname.replace(/index\.html$/, '');
 function renderShareQR() {
@@ -1382,6 +1416,7 @@ function wireUI() {
     confirmBox(`Remove "${c}"?`, "Entries already in this category keep it; it just won't be offered for new ones.", 'Remove')
       .then(ok => { if (ok && act('removeCategory', c)) $('#catDialog').close(); });
   });
+  wireResizer();
   $('#shareApp').addEventListener('click', shareApp);
   $('#aboutVer').textContent = 'v' + APP_VERSION; $$('.about-ver').forEach(el => (el.textContent = APP_VERSION));
   $('#copyAppLink').addEventListener('click', () => copyAppLink());
