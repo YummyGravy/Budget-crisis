@@ -416,6 +416,21 @@ const ops = {
     if (d.settings.categories.some(c => c.toLowerCase() === name.toLowerCase())) throw new Error(`${name} is already a category.`);
     d.settings.categories.push(name);
   },
+  // Renames a category everywhere: the list, every entry and every recurring bill.
+  // Renaming onto an existing category merges the two.
+  renameCategory(d, oldName, name) {
+    name = String(name || '').trim().replace(/\s+/g, ' ');
+    if (!name) throw new Error('Enter a category name.');
+    if (name === oldName) return;
+    const other = d.settings.categories.find(c => c !== oldName && c.toLowerCase() === name.toLowerCase());
+    if (other) { name = other; d.settings.categories = d.settings.categories.filter(c => c !== oldName); }
+    else {
+      const i = d.settings.categories.indexOf(oldName);
+      if (i >= 0) d.settings.categories[i] = name; else d.settings.categories.push(name);
+    }
+    for (const p of d.purchases) if (p.category === oldName) p.category = name;
+    for (const r of d.recurring) if (r.category === oldName) r.category = name;
+  },
   saveRecurringAndPost(d, row, today) { ops.saveRecurring(d, row); ops.postDue(d, today); },
   importRecurring(d, bills, today) {
     bills.forEach(b => d.recurring.some(x => x.description.toLowerCase() === b.description.toLowerCase() && x.day_of_month === b.day_of_month) || ops.saveRecurring(d, b));
@@ -946,7 +961,7 @@ function renderSettings() {
   // categories
   const cats = [...state.settings.categories].sort(byName);
   $('#catCount').textContent = `${cats.length}`;
-  $('#catList').innerHTML = cats.map(c => `<span class="cat-chip">${esc(c)}<button type="button" data-delcat="${esc(c)}" aria-label="Remove ${esc(c)}">×</button></span>`).join('');
+  $('#catList').innerHTML = cats.map(c => `<span class="cat-chip"><button type="button" class="cat-name" data-editcat="${esc(c)}" aria-label="Rename ${esc(c)}">${esc(c)}</button><button type="button" data-delcat="${esc(c)}" aria-label="Remove ${esc(c)}">×</button></span>`).join('');
 }
 
 // ---------- Purchase form ----------
@@ -1240,6 +1255,28 @@ function renderThemes() {
   $('#themeSee').checked = document.documentElement.classList.contains('seethru');
 }
 
+// ---------- Rename a category ----------
+function openCatDialog(name) {
+  state.editingCat = name;
+  const n = state.data.purchases.filter(p => p.category === name).length, b = state.data.recurring.filter(r => r.category === name).length;
+  $('#catOld').textContent = name;
+  $('#catUse').textContent = n || b ? `Used by ${n} entr${n === 1 ? 'y' : 'ies'}${b ? ` and ${b} recurring bill${b === 1 ? '' : 's'}` : ''}. Renaming updates all of them.` : 'Not used by any entries yet.';
+  $('#catName').value = name;
+  $('#catDialog').showModal();
+  setTimeout(() => { const i = $('#catName'); i.focus(); i.select(); }, 50);
+}
+async function saveCatDialog(e) {
+  e.preventDefault();
+  const old = state.editingCat, name = $('#catName').value.trim().replace(/\s+/g, ' ');
+  if (!old) return;
+  if (name === old) return $('#catDialog').close();
+  const other = state.settings.categories.find(c => c !== old && c.toLowerCase() === name.toLowerCase());
+  if (other && !(await confirmBox(`Merge into ${other}?`, `${other} already exists. Everything in ${old} moves into ${other}, and ${old} is removed.`, 'Merge'))) return;
+  if (!act('renameCategory', old, name)) return;
+  if (state.cat === old) { state.cat = other || name; renderEntries(); }
+  $('#catDialog').close(); toast(other ? `Merged into ${other}` : `Renamed to ${name}`);
+}
+
 // ---------- Share this app ----------
 const appUrl = () => location.origin + location.pathname.replace(/index\.html$/, '');
 function renderShareQR() {
@@ -1339,6 +1376,12 @@ function wireUI() {
   });
   $('#themeAnim').addEventListener('change', e => { window.setThemeAnim(e.target.checked); renderThemes(); });
   $('#themePlain').addEventListener('change', e => { window.setThemePlain(e.target.checked); renderThemes(); });
+  $('#catEditForm').addEventListener('submit', saveCatDialog);
+  $('#catRemove').addEventListener('click', () => {
+    const c = state.editingCat;
+    confirmBox(`Remove "${c}"?`, "Entries already in this category keep it; it just won't be offered for new ones.", 'Remove')
+      .then(ok => { if (ok && act('removeCategory', c)) $('#catDialog').close(); });
+  });
   $('#shareApp').addEventListener('click', shareApp);
   $('#copyAppLink').addEventListener('click', () => copyAppLink());
   $$('#settings details.section[data-sec="share"]').forEach(d => d.addEventListener('toggle', () => d.open && renderShareQR()));
@@ -1403,9 +1446,10 @@ function wireUI() {
   $$('dialog.sheet').forEach(d => d.addEventListener('click', e => { if (e.target === d) d.close(); }));
 
   document.addEventListener('click', e => {
-    const t = e.target.closest('[data-transfer],[data-undo],[data-edit],[data-rec],[data-claim],[data-import],[data-person],[data-delcat]'); if (!t) return;
+    const t = e.target.closest('[data-transfer],[data-undo],[data-edit],[data-rec],[data-claim],[data-import],[data-person],[data-delcat],[data-editcat]'); if (!t) return;
     if (t.dataset.import !== undefined) $('#importFile').click();
     else if (t.dataset.person) openPerson(t.dataset.person);
+    else if (t.dataset.editcat) openCatDialog(t.dataset.editcat);
     else if (t.dataset.delcat) {
       const c = t.dataset.delcat;
       confirmBox(`Remove "${c}"?`, "Entries already in this category keep it; it just won't be offered for new ones.", 'Remove')

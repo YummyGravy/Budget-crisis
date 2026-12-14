@@ -10,9 +10,9 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=25">
-  <link rel="stylesheet" href="themes.css?v=25">
-  <script src="themes.js?v=25"></script>
+  <link rel="stylesheet" href="styles.css?v=26">
+  <link rel="stylesheet" href="themes.css?v=26">
+  <script src="themes.js?v=26"></script>
 </head>
 <body data-view="home">
   <div id="wx" aria-hidden="true"></div>
@@ -159,6 +159,7 @@
         </details>
         <details class="card section" data-sec="categories">
           <summary><h2>Categories</h2><span id="catCount" class="muted small"></span></summary>
+          <p class="muted small">Tap a category to rename it.</p>
           <div id="catList" class="cat-chips"></div>
           <form id="catForm" class="inline-form">
             <input id="catNew" placeholder="New category" autocomplete="off" maxlength="30">
@@ -314,6 +315,23 @@
   </dialog>
 
   <!-- ===== Person form ===== -->
+  <dialog id="catDialog" class="sheet small-sheet">
+    <form id="catEditForm" method="dialog">
+      <div class="sheet-head">
+        <h2>Rename <span id="catOld"></span></h2>
+        <button type="button" class="icon-btn" data-close aria-label="Close">✕</button>
+      </div>
+      <label>Name <input id="catName" required maxlength="30" autocomplete="off"></label>
+      <p id="catUse" class="note"></p>
+      <div class="sheet-actions">
+        <button type="button" id="catRemove" class="btn danger">Remove</button>
+        <span class="grow"></span>
+        <button type="button" class="btn" data-close>Cancel</button>
+        <button type="submit" class="btn primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="personDialog" class="sheet">
     <form id="personForm" method="dialog">
       <div class="sheet-head">
@@ -350,10 +368,10 @@
 
   <div id="toast" class="toast" role="status" hidden></div>
 
-  <script src="config.js?v=25"></script>
+  <script src="config.js?v=26"></script>
   <script src="https://accounts.google.com/gsi/client" async></script>
-  <script src="themes-fx.js?v=25"></script>
-  <script src="qrcode.js?v=25" defer></script>
-  <script src="app.js?v=25"></script>
+  <script src="themes-fx.js?v=26"></script>
+  <script src="qrcode.js?v=26" defer></script>
+  <script src="app.js?v=26"></script>
 </body>
 </html>
