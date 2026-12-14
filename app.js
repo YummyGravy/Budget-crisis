@@ -123,7 +123,7 @@ const SCOPE = 'https://www.googleapis.com/auth/drive.file';
 const FILE_NAME = 'Budget Crisis data.json';
 const DRIVE = 'https://www.googleapis.com/drive/v3';
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3';
-const LS = { token: 'bc_token', file: 'bc_file', email: 'bc_email', cache: 'bc_cache' };
+const LS = { token: 'bc_token', file: 'bc_file', email: 'bc_email', cache: 'bc_cache', pending: 'bc_pending' };
 const store = {
   get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
@@ -233,7 +233,14 @@ async function pickSharedFile() {
 // =====================================================================
 // Data: shape, starting file, and every change (pure functions)
 // =====================================================================
-const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+let idReplay = null; // while a queued change runs, reuse the ids it made the first time
+const freshId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const newId = () => {
+  if (!idReplay) return freshId();
+  const { job } = idReplay; const i = idReplay.i++;
+  if (i >= job.ids.length) job.ids.push(freshId());
+  return job.ids[i];
+};
 const nowIso = () => new Date().toISOString();
 const DEFAULT_SETTINGS = { cycle_income: 0, cycle_start_day: 1, reminder_days: 5 };
 
@@ -367,6 +374,17 @@ const ops = {
     if (d.settings.categories.some(c => c.toLowerCase() === name.toLowerCase())) throw new Error(`${name} is already a category.`);
     d.settings.categories.push(name);
   },
+  saveRecurringAndPost(d, row, today) { ops.saveRecurring(d, row); ops.postDue(d, today); },
+  importRecurring(d, bills, today) {
+    bills.forEach(b => d.recurring.some(x => x.description.toLowerCase() === b.description.toLowerCase() && x.day_of_month === b.day_of_month) || ops.saveRecurring(d, b));
+    ops.postDue(d, today);
+  },
+  importPurchases(d, items) {
+    const key = p => [p.purchase_date, p.description.toLowerCase(), Number(p.amount).toFixed(2), p.payer].join('|');
+    const have = new Set(d.purchases.map(key));
+    for (const p of items) if (!have.has(key(p)))
+      d.purchases.push({ id: newId(), ...p, transfer_id: null, recurring_id: null, recurring_cycle: null, created_by: 'import', created_at: nowIso() });
+  },
   removeCategory(d, name) { d.settings.categories = d.settings.categories.filter(c => c !== name); },
   // Enters recurring bills whose day has arrived (current + previous cycle).
   postDue(d, today) {
@@ -392,9 +410,18 @@ function cycleStartWith(iso, sd) { const [y, m, d] = parts(iso); return d >= sd 
 
 // ---------- Reading & writing the file ----------
 function useData(d, version) {
-  state.data = d; if (version) state.version = version;
+  state.server = d; if (version) state.version = version;
   store.set(LS.cache, { fileId: state.fileId, version: state.version, data: d, at: nowIso() });
-  derive(); render();
+  showLocal();
+}
+// What's on screen = the Drive copy plus any changes still waiting to save.
+function showLocal() {
+  const d = JSON.parse(JSON.stringify(state.server));
+  for (const job of [...state.pending]) {
+    try { runJob(job, d); }
+    catch (e) { dropJob(job); toast(`Couldn't save a change: ${friendlyError(e)}`, true); }
+  }
+  state.data = d; derive(); render(); savingUI();
 }
 function derive() {
   const d = state.data;
@@ -422,13 +449,84 @@ async function loadData() {
   setSync('ok');
 }
 
-// Every change: read the latest file, apply the change, write it back.
+// ---------- Saving: instant on screen, written to Drive in the background ----------
+// Each change is a named op + its arguments, so waiting changes survive closing the app.
+state.pending = store.get(LS.pending) || [];
+function runJob(job, d) {
+  idReplay = { job, i: 0 };
+  try { return ops[job.name](d, ...job.args); } finally { idReplay = null; }
+}
+function savePending() { store.set(LS.pending, state.pending); }
+function dropJob(job) { state.pending = state.pending.filter(j => j !== job); savePending(); }
+function savingUI() {
+  const n = state.pending.length;
+  $('#refresh')?.classList.toggle('saving', n > 0 && state.saving);
+  const b = $('#syncBanner'); if (!b) return;
+  const waiting = n > 0 && !state.saving;
+  if (waiting || state.sync === 'signedout' || state.sync === 'offline') {
+    b.hidden = false;
+    $('#syncText').textContent = (waiting ? `${n} change${n === 1 ? '' : 's'} waiting to save. ` : '')
+      + (state.sync === 'offline' ? 'Offline: will save when you\'re back online.' : state.sync === 'signedout' ? 'Sign in to save.' : 'Retrying…');
+    $('#syncBtn').hidden = state.sync !== 'signedout';
+  } else b.hidden = true;
+}
+
+// Runs a change from a button: shows it straight away, saves in the background.
+// Returns the op's result (or true); returns false only if the change itself is invalid.
+function act(name, ...args) {
+  const job = { name, args, ids: [], at: nowIso() };
+  let result;
+  try { result = runJob(job, JSON.parse(JSON.stringify(state.data))); }
+  catch (e) { toast(friendlyError(e), true); return false; }
+  state.pending.push(job); savePending();
+  showLocal();
+  flush(getToken(true)); // starts sign-in right away if needed (we're still inside the tap)
+  return result === undefined ? true : result;
+}
+
+// Writes every waiting change in one go: read the latest file, apply them, write it back.
 // If the other phone saved in between, start over with its version.
-let queue = Promise.resolve();
-function mutate(fn) {
-  const tokenReady = getToken(true); // starts sign-in right away if needed (we're still inside the tap)
+let queue = Promise.resolve(), retryTimer = null;
+function flush(tokenReady = getToken(false)) {
+  tokenReady.catch(() => {}); // handled inside run
   const run = async () => {
-    await tokenReady;
+    if (!state.pending.length || !state.fileId) return;
+    state.saving = true; savingUI();
+    try {
+      await tokenReady;
+      for (let attempt = 0; ; attempt++) {
+        const jobs = [...state.pending];
+        if (!jobs.length) break;
+        const { meta, data } = await readFile(state.fileId);
+        const d = normalize(data);
+        const bad = [];
+        for (const job of jobs) {
+          const before = JSON.stringify(d);
+          try { runJob(job, d); } catch (e) { bad.push([job, e]); Object.assign(d, JSON.parse(before)); }
+        }
+        const latest = (await fileMeta(state.fileId)).version;
+        if (latest !== meta.version) { if (attempt < 5) continue; throw new Error('The other phone kept saving at the same moment.'); }
+        const v = await writeFile(state.fileId, d);
+        state.pending = state.pending.filter(j => !jobs.includes(j)); savePending();
+        bad.forEach(([, e]) => toast(`Couldn't save a change: ${friendlyError(e)}`, true));
+        state.saving = false; setSync('ok'); useData(d, v);
+        if (!state.pending.length) break; // more were added while writing: loop again
+      }
+    } catch (e) {
+      if (e.needsTap) setSync('signedout');
+      else if (/connection/i.test(e.message)) setSync('offline');
+      else { setSync('ok'); toast(`Not saved yet: ${friendlyError(e)}`, true); }
+      clearTimeout(retryTimer);
+      if (!e.needsTap) retryTimer = setTimeout(() => flush(), 20000);
+    } finally { state.saving = false; savingUI(); }
+  };
+  const p = queue.then(run, run);
+  queue = p.catch(() => {});
+  return p;
+}
+// Background-only change (no tap): e.g. posting due recurring bills.
+function mutate(fn) {
+  const run = async () => {
     for (let attempt = 0; attempt < 4; attempt++) {
       const { meta, data } = await readFile(state.fileId);
       const d = normalize(data);
@@ -445,19 +543,10 @@ function mutate(fn) {
   queue = p.catch(() => {});
   return p;
 }
-// Runs a change from a button; shows errors as a toast. Returns true on success.
-async function act(fn) {
-  try { const r = await mutate(fn); return r === undefined ? true : r; }
-  catch (e) { if (e.needsTap) setSync('signedout'); toast(friendlyError(e), true); return false; }
-}
+window.addEventListener('online', () => flush());
 
 // ---------- Sync status / background refresh ----------
-function setSync(s) {
-  state.sync = s;
-  const b = $('#syncBanner'); if (!b) return;
-  b.hidden = s !== 'signedout' && s !== 'offline';
-  $('#syncText').textContent = s === 'offline' ? 'Offline. Showing what was saved on this phone.' : 'Showing what was saved on this phone.';
-}
+function setSync(s) { state.sync = s; savingUI(); }
 async function refresh({ post = false } = {}) {
   if (!state.fileId) return;
   try {
@@ -466,6 +555,7 @@ async function refresh({ post = false } = {}) {
       const probe = normalize(JSON.parse(JSON.stringify(state.data)));
       if (ops.postDue(probe, todayISO()) > 0) await mutate(d => ops.postDue(d, todayISO()));
     }
+    if (state.pending.length) { await flush(); if (state.pending.length) return; }
     const v = (await fileMeta(state.fileId)).version;
     if (v !== state.version) await loadData(); else setSync('ok');
   } catch (e) {
@@ -547,6 +637,7 @@ async function connect() {
   if (!state.fileId) { show('onboard'); return; }
   store.set(LS.file, state.fileId);
   await loadData();
+  if (state.pending.length) flush();
   if (!state.me) return showWho();
   show('app'); go(document.body.dataset.view || 'home');
   refresh({ post: true });
@@ -598,7 +689,7 @@ function showWho() {
   show('who');
 }
 async function claim(name) {
-  if (await act(d => ops.claimPerson(d, name, state.email))) {
+  if (act('claimPerson', name, state.email)) {
     state.me = name; derive(); show('app'); go('home'); refresh({ post: true });
   }
 }
@@ -847,9 +938,7 @@ async function saveEntry(e) {
   };
   if (!row.description) return toast('Enter what it was.', true);
   if (!locked) { row.amount = $('#fRefund').checked ? -amt : amt; row.payer = $('#fPayer input:checked')?.value || state.me; }
-  $('#fSave').disabled = true; $('#fSave').textContent = 'Saving…';
-  const ok = await act(d => (p ? ops.updatePurchase(d, p.id, row) : ops.addPurchase(d, row, state.me)));
-  $('#fSave').disabled = false; $('#fSave').textContent = 'Save';
+  const ok = p ? act('updatePurchase', p.id, row) : act('addPurchase', row, state.me);
   if (!ok) return;
   $('#entryDialog').close();
   toast(p ? 'Saved' : `Added ${money(Math.abs(row.amount))}`);
@@ -859,7 +948,7 @@ async function saveEntry(e) {
 async function deleteEntry() {
   const p = state.editing; if (!p) return;
   if (!(await confirmBox('Delete entry?', `${p.description}, ${money(Math.abs(p.amount))} on ${fmtDate(p.purchase_date)}.`, 'Delete'))) return;
-  if (!(await act(d => ops.deletePurchase(d, p.id)))) return;
+  if (!act('deletePurchase', p.id)) return;
   $('#entryDialog').close(); toast('Deleted');
 }
 
@@ -872,13 +961,13 @@ async function recordTransfer(person) {
     ? `Move ${money(amt)} from the joint account to ${person}. This marks ${items.length} purchase${items.length === 1 ? '' : 's'} through today as paid back.`
     : `Refunds exceed purchases: ${person} moves ${money(-amt)} back to the joint account. This settles ${items.length} entr${items.length === 1 ? 'y' : 'ies'}.`;
   if (!(await confirmBox(`Record transfer to ${person}?`, text, 'Record transfer'))) return;
-  const t = await act(d => ops.recordTransfer(d, person, today, state.me));
+  const t = act('recordTransfer', person, today, state.me);
   if (t) toast(`Recorded ${money(Math.abs(t.amount))} for ${person}`);
 }
 async function undoTransfer(id) {
   const t = state.transfers.find(x => x.id === id); if (!t) return;
   if (!(await confirmBox('Undo transfer?', `${t.payer}, ${money(t.amount)} on ${fmtDate(t.transfer_date)}. Its purchases go back to "owed".`, 'Undo'))) return;
-  if (await act(d => ops.undoTransfer(d, id))) toast('Transfer undone');
+  if (act('undoTransfer', id)) toast('Transfer undone');
 }
 
 // ---------- Recurring form ----------
@@ -903,13 +992,13 @@ async function saveRec(e) {
   const r = state.editingRec;
   if (r) row.id = r.id; else row.start_date = todayISO();
   const today = todayISO();
-  if (!(await act(d => { ops.saveRecurring(d, row); ops.postDue(d, today); }))) return;
+  if (!act('saveRecurringAndPost', row, today)) return;
   $('#recDialog').close(); toast('Saved');
 }
 async function deleteRec() {
   const r = state.editingRec; if (!r) return;
   if (!(await confirmBox('Delete recurring bill?', `${r.description}. Entries already posted stay.`, 'Delete'))) return;
-  if (!(await act(d => ops.deleteRecurring(d, r.id)))) return;
+  if (!act('deleteRecurring', r.id)) return;
   $('#recDialog').close(); toast('Deleted');
 }
 
@@ -923,7 +1012,7 @@ async function saveSettings(e) {
   };
   if (!Number.isFinite(row.cycle_income) || row.cycle_income < 0) return toast('Income must be a number.', true);
   if (!(row.cycle_start_day >= 1 && row.cycle_start_day <= 28)) return toast('Cycle start day must be 1–28.', true);
-  if (!(await act(d => ops.saveSettings(d, row)))) return;
+  if (!act('saveSettings', row)) return;
   document.activeElement?.blur(); toast('Settings saved');
   state.cycleStart = cycleStartFor(todayISO()); derive(); render();
 }
@@ -987,7 +1076,7 @@ async function importCsv(file) {
     if (!(await confirmBox(`Import ${fresh.length} recurring bill${fresh.length === 1 ? '' : 's'}?`,
       `${fresh.map(b => b.description).join(', ')}.${bills.length - fresh.length ? ` ${bills.length - fresh.length} already in the app will be skipped.` : ''}${skipped ? ` ${skipped} unreadable row${skipped === 1 ? '' : 's'} skipped.` : ''}`, 'Import'))) return;
     const today = todayISO();
-    if (await act(d => { fresh.forEach(b => d.recurring.some(x => x.description.toLowerCase() === b.description.toLowerCase() && x.day_of_month === b.day_of_month) || ops.saveRecurring(d, b)); ops.postDue(d, today); }))
+    if (act('importRecurring', fresh, today))
       toast(`Imported ${fresh.length} recurring bills`);
     return;
   }
@@ -1012,11 +1101,7 @@ async function importCsv(file) {
     + (items.length - fresh.length ? ` ${items.length - fresh.length} already in the app will be skipped.` : '')
     + (skipped ? ` ${skipped} unreadable row${skipped === 1 ? '' : 's'} skipped.` : '');
   if (!(await confirmBox(`Import ${fresh.length} entries?`, text, 'Import'))) return;
-  const ok = await act(d => {
-    const have = new Set(d.purchases.map(key));
-    for (const p of fresh) if (!have.has(key(p)))
-      d.purchases.push({ id: newId(), ...p, transfer_id: null, recurring_id: null, recurring_cycle: null, created_by: 'import', created_at: nowIso() });
-  });
+  const ok = act('importPurchases', fresh);
   if (ok) toast(`Imported ${fresh.length} entries`);
 }
 
@@ -1073,7 +1158,7 @@ async function savePersonForm(e) {
   const old = state.editingPerson, row = { name: $('#pName').value, closing_day: $('#pDay').value };
   const email = $('#pEmail').value.trim();
   if (email && !/^\S+@\S+\.\S+$/.test(email)) return toast('That email doesn\'t look right.', true);
-  if (!(await act(d => ops.savePerson(d, old, row)))) return;
+  if (!act('savePerson', old, row)) return;
   $('#personDialog').close();
   if (email) { try { await shareFile(state.fileId, email); toast(`Saved, and shared the file with ${email}`); } catch (err) { toast('Saved, but sharing failed: ' + friendlyError(err), true); } }
   else toast('Saved');
@@ -1081,7 +1166,7 @@ async function savePersonForm(e) {
 async function removePerson() {
   const name = state.editingPerson; if (!name) return;
   if (!(await confirmBox(`Remove ${name}?`, 'Only possible if they have no entries, transfers or bills.', 'Remove'))) return;
-  if (await act(d => ops.removePerson(d, name, state.email))) { $('#personDialog').close(); toast(`Removed ${name}`); }
+  if (act('removePerson', name, state.email)) { $('#personDialog').close(); toast(`Removed ${name}`); }
 }
 
 // ---------- Themes (cloned from Lyric Buddy; see themes.js) ----------
@@ -1154,7 +1239,7 @@ function wireUI() {
   $('#pDelete').addEventListener('click', removePerson);
   $('#catForm').addEventListener('submit', async e => {
     e.preventDefault(); const name = $('#catNew').value;
-    if (await act(d => ops.addCategory(d, name))) { $('#catNew').value = ''; toast(`Added ${name.trim()}`); }
+    if (act('addCategory', name)) { $('#catNew').value = ''; toast(`Added ${name.trim()}`); }
   });
   $('#gateBtn').addEventListener('click', e => continueWithGoogle(e.currentTarget));
   $('#syncBtn').addEventListener('click', e => continueWithGoogle(e.currentTarget));
@@ -1201,7 +1286,7 @@ function wireUI() {
     else if (t.dataset.delcat) {
       const c = t.dataset.delcat;
       confirmBox(`Remove "${c}"?`, "Entries already in this category keep it; it just won't be offered for new ones.", 'Remove')
-        .then(ok => ok && act(d => ops.removeCategory(d, c)));
+        .then(ok => ok && act('removeCategory', c));
     }
     else if (t.dataset.claim) claim(t.dataset.claim);
     else if (t.dataset.transfer) recordTransfer(t.dataset.transfer);

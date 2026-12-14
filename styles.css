@@ -397,3 +397,7 @@ details.section:not(.entries-card)[open]::details-content { height: auto; }
   .entries-card > summary .add-inline { display: inline-flex; align-items: center; flex: none; margin-left: auto; border: 0; border-radius: 99px; padding: 6px 14px; background: var(--accent); color: var(--accent-ink, #fff); font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; }
   .entries-card > summary .add-inline + * , .entries-card > summary:has(.add-inline)::after { margin-left: 10px; }
 }
+
+/* Background save: the refresh icon spins while changes are being written */
+#refresh.saving { animation: bcspin .9s linear infinite; pointer-events: none; }
+@keyframes bcspin { to { transform: rotate(360deg); } }
