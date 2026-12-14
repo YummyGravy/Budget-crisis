@@ -30,6 +30,7 @@ const CATEGORY_RULES = [
   ['Fun', ['movie', 'concert', 'game', 'liquor', 'wine', 'brewery']],
 ];
 
+const APP_VERSION = '1.28'; // bump with each release (matches the ?v= number in index.html)
 // ---------- Setup ----------
 const byName = (a, b) => String(a).localeCompare(String(b), undefined, { sensitivity: 'base' });
 const $ = (s, el = document) => el.querySelector(s);
@@ -1382,6 +1383,7 @@ function wireUI() {
       .then(ok => { if (ok && act('removeCategory', c)) $('#catDialog').close(); });
   });
   $('#shareApp').addEventListener('click', shareApp);
+  $('#aboutVer').textContent = 'v' + APP_VERSION; $$('.about-ver').forEach(el => (el.textContent = APP_VERSION));
   $('#copyAppLink').addEventListener('click', () => copyAppLink());
   $$('#settings details.section[data-sec="share"]').forEach(d => d.addEventListener('toggle', () => d.open && renderShareQR()));
   $('#themeChange').addEventListener('click', () => {

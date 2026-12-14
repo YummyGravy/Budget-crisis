@@ -10,9 +10,9 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=27">
-  <link rel="stylesheet" href="themes.css?v=27">
-  <script src="themes.js?v=27"></script>
+  <link rel="stylesheet" href="styles.css?v=28">
+  <link rel="stylesheet" href="themes.css?v=28">
+  <script src="themes.js?v=28"></script>
 </head>
 <body data-view="home">
   <div id="wx" aria-hidden="true"></div>
@@ -245,6 +245,21 @@
           <p class="muted" id="whoami"></p>
           <div class="row-btns"><button id="signOut" class="btn">Sign out</button></div>
         </details>
+
+        <details class="card section" data-sec="about">
+          <summary><h2>About</h2><span class="muted small" id="aboutVer"></span></summary>
+          <div class="about">
+            <p><b>Budget Crisis</b> tracks what each of you buys on your own cards and how much the joint account owes you back before each card closes.</p>
+            <ul class="about-list">
+              <li><b>Your data</b> lives in one file in your Google Drive, "Budget Crisis data.json". There's no Budget Crisis server and no account besides Google.</li>
+              <li><b>Google access</b> is limited to files this app made or that you picked, nothing else in your Drive.</li>
+              <li><b>No AI, no ads, no tracking.</b> Category suggestions are simple rules that run on your phone.</li>
+              <li><b>On this phone only:</b> your theme, text sizes and layout switches, plus a copy of the data so the app opens fast.</li>
+            </ul>
+            <p class="small"><a href="privacy.html" target="_blank" rel="noopener">Privacy details</a> · <a href="https://github.com/YummyGravy/Budget-crisis" target="_blank" rel="noopener">Source on GitHub</a></p>
+            <p class="muted small">Made by Gravy for the household. Version <span class="about-ver"></span>.</p>
+          </div>
+        </details>
       </section>
     </main>
 
@@ -368,10 +383,10 @@
 
   <div id="toast" class="toast" role="status" hidden></div>
 
-  <script src="config.js?v=27"></script>
+  <script src="config.js?v=28"></script>
   <script src="https://accounts.google.com/gsi/client" async></script>
-  <script src="themes-fx.js?v=27"></script>
-  <script src="qrcode.js?v=27" defer></script>
-  <script src="app.js?v=27"></script>
+  <script src="themes-fx.js?v=28"></script>
+  <script src="qrcode.js?v=28" defer></script>
+  <script src="app.js?v=28"></script>
 </body>
 </html>

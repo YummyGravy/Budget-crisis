@@ -421,3 +421,8 @@ details.section:not(.entries-card)[open]::details-content { height: auto; }
 
 .cat-chip .cat-name { color: var(--ink); font-size: 13px; padding: 4px 6px 4px 10px; }
 .cat-chip .cat-name:hover { background: var(--soft); color: var(--ink); }
+
+/* About */
+.about p { margin: 4px 0 10px; line-height: 1.45; }
+.about-list { margin: 0 0 12px; padding-left: 18px; display: grid; gap: 6px; font-size: 14px; line-height: 1.4; }
+.about a { color: var(--accent); }
