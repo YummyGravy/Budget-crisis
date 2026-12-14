@@ -100,12 +100,53 @@ function friendlyError(e) {
   if (/Failed to fetch|NetworkError/i.test(m)) return 'No connection. Check your signal and try again.';
   return m;
 }
+// ---------- Smart category + tidy names ----------
+const STOP = new Set(['the', 'and', 'for', 'from', 'with', 'store', 'shop', 'inc', 'llc', 'co', 'of', 'at', 'to', 'a', 'an', 'my', 'our']);
+const normDesc = d => String(d || '').toLowerCase().replace(/#\s*\d+/g, ' ').replace(/[’']s\b/g, '').replace(/[^a-z0-9& ]+/g, ' ').replace(/\b\d+\b/g, ' ').replace(/\s+/g, ' ').trim();
+const words = d => normDesc(d).split(' ').filter(w => w.length > 2 && !STOP.has(w));
+// Which of the user's own categories a built-in rule's category maps to (e.g. Groceries → Grocery Shopping).
+function ownCategory(cat) {
+  const list = state.settings?.categories || DEFAULT_CATEGORIES;
+  if (list.includes(cat)) return cat;
+  const head = cat.toLowerCase().slice(0, 5);
+  return list.find(c => c.toLowerCase().startsWith(head)) || null;
+}
+// Best guess for a description: your own history first (exact, then starts-with, then shared words), then keyword rules.
 function guessCategory(desc) {
-  const l = desc.trim().toLowerCase();
-  if (!l) return null;
-  if (state.catMemory.has(l)) return state.catMemory.get(l);
-  for (const [cat, keys] of CATEGORY_RULES) if (keys.some(k => l.includes(k))) return cat;
+  const n = normDesc(desc);
+  if (n.length < 2) return null;
+  const hist = state.catHistory || [];
+  const pick = (rows, min = 1) => {
+    if (rows.length < min) return null;
+    const score = new Map();
+    rows.forEach((r, i) => score.set(r.cat, (score.get(r.cat) || 0) + r.w * (1 + 0.5 / (i + 1))));
+    const ranked = [...score].sort((x, y) => y[1] - x[1]);
+    const total = ranked.reduce((t, x) => t + x[1], 0);
+    return ranked[0][1] / total >= 0.6 ? ranked[0][0] : null; // only when the history clearly agrees
+  };
+  const exact = hist.filter(h => h.n === n).map(h => ({ cat: h.cat, w: 1 }));
+  let g = pick(exact); if (g) return g;
+  if (exact.length) return exact[0].cat; // mixed history: use the most recent one
+  if (n.length >= 3) { g = pick(hist.filter(h => h.n.startsWith(n)).map(h => ({ cat: h.cat, w: 1 }))); if (g) return g; }
+  for (const [cat, keys] of CATEGORY_RULES) if (keys.some(k => n.includes(k))) { const c = ownCategory(cat); if (c) return c; }
+  const ws = words(desc);
+  if (ws.length) {
+    g = pick(hist.filter(h => ws.some(w => h.w.includes(w))).map(h => ({ cat: h.cat, w: ws.filter(w => h.w.includes(w)).length })), 2);
+    if (g) return g;
+  }
   return null;
+}
+// Tidies what was typed: extra spaces go, a name you've used before keeps its usual spelling,
+// and all-lowercase text becomes Title Case ("hobby lobby" → "Hobby Lobby").
+const SMALL = new Set(['a', 'an', 'and', 'at', 'for', 'in', 'of', 'on', 'or', 'the', 'to', 'with']);
+function tidyDesc(desc) {
+  const t = String(desc || '').replace(/\s+/g, ' ').trim();
+  if (!t) return t;
+  const key = x => x.toLowerCase().replace(/[^a-z0-9]/g, ''); // "teds iga" matches "Ted's IGA"
+  const known = state.descriptions.find(d => key(d) === key(t));
+  if (known) return known;
+  if (t !== t.toLowerCase()) return t; // they chose their own capitals: leave it
+  return t.split(' ').map((w, i) => (i > 0 && SMALL.has(w) ? w : w.charAt(0).toUpperCase() + w.slice(1))).join(' ');
 }
 function confirmBox(title, text, okLabel = 'OK') {
   const d = $('#confirmDialog');
@@ -435,6 +476,8 @@ function derive() {
   state.transfers = [...d.transfers].sort((a, b) => (a.created_at < b.created_at ? 1 : -1)).slice(0, 30);
   state.recurring = [...d.recurring].sort((a, b) => a.day_of_month - b.day_of_month || a.description.localeCompare(b.description));
   state.catMemory = new Map(); state.descriptions = [];
+  state.catHistory = [...d.purchases].filter(p => p.created_by !== 'auto').sort((a, b) => (a.created_at < b.created_at ? 1 : -1)).slice(0, 600)
+    .map(p => { const n = normDesc(p.description); return { n, w: n.split(' ').filter(w => w.length > 2 && !STOP.has(w)), cat: p.category }; });
   for (const p of [...d.purchases].sort((a, b) => (a.created_at < b.created_at ? 1 : -1))) {
     const k = p.description.toLowerCase();
     if (!state.catMemory.has(k)) { state.catMemory.set(k, p.category); state.descriptions.push(p.description); }
@@ -922,7 +965,7 @@ function openEntry(p = null) {
   $('#fRefund').checked = p ? p.amount < 0 : false;
   $('#fDesc').value = p?.description || '';
   payerRadios($('#fPayerOpts'), 'payer', p?.payer || state.me, locked);
-  fillCats($('#fCat'), p?.category || 'Misc');
+  fillCats($('#fCat'), p?.category || 'Misc'); $('#fCatAuto').hidden = true;
   $('#fDate').value = p?.purchase_date || todayISO();
   $('#fNotes').value = p?.notes || '';
   $('#fAmount').disabled = locked; $('#fRefund').disabled = locked;
@@ -939,7 +982,7 @@ async function saveEntry(e) {
   const amt = parseMoney($('#fAmount').value);
   if (!locked && (!Number.isFinite(amt) || amt <= 0)) return toast('Enter an amount above zero.', true);
   const row = {
-    description: $('#fDesc').value.trim(), category: $('#fCat').value,
+    description: tidyDesc($('#fDesc').value), category: $('#fCat').value,
     purchase_date: $('#fDate').value, notes: $('#fNotes').value.trim() || null,
   };
   if (!row.description) return toast('Enter what it was.', true);
@@ -1202,6 +1245,7 @@ function applyTextSize(z) {
   document.documentElement.style.zoom = z === 1 ? '' : String(z);
   document.documentElement.style.setProperty('--z', String(z));
   store.set('bc_textsize', z);
+  const by = store.get('bc_textsize_by_theme') || {}; by[window.currentTheme?.() || 'default'] = z; store.set('bc_textsize_by_theme', by);
   $$('.fs-val').forEach(el => (el.textContent = Math.round(z * 100) + '%'));
   $$('[data-fs="-1"]').forEach(b => (b.disabled = z === TEXT_SIZES[0]));
   $$('[data-fs="1"]').forEach(b => (b.disabled = z === TEXT_SIZES.at(-1)));
@@ -1235,7 +1279,12 @@ function wireUI() {
     }));
     $$(sel).filter(d => d.open).slice(1).forEach(d => { d.open = false; });
   }
-  $('#themeGrid').addEventListener('click', e => { const b = e.target.closest('[data-theme]'); if (b) { window.setTheme(b.dataset.theme); renderThemes(); } });
+  $('#themeGrid').addEventListener('click', e => {
+    const b = e.target.closest('[data-theme]'); if (!b) return;
+    window.setTheme(b.dataset.theme);
+    applyTextSize((store.get('bc_textsize_by_theme') || {})[b.dataset.theme] ?? 1); // each theme keeps its own text size
+    renderThemes();
+  });
   $('#themeAnim').addEventListener('change', e => { window.setThemeAnim(e.target.checked); renderThemes(); });
   $('#themePlain').addEventListener('change', e => { window.setThemePlain(e.target.checked); renderThemes(); });
   $('#themeSee').addEventListener('change', e => { window.setThemeSee(e.target.checked); renderThemes(); });
@@ -1269,9 +1318,11 @@ function wireUI() {
   $('#fDelete').addEventListener('click', deleteEntry);
   $('#fDesc').addEventListener('input', () => {
     if (state.catTouched) return;
-    const g = guessCategory($('#fDesc').value); if (g) fillCats($('#fCat'), g);
+    const g = guessCategory($('#fDesc').value);
+    fillCats($('#fCat'), g || 'Misc'); $('#fCatAuto').hidden = !g;
   });
-  $('#fCat').addEventListener('change', () => (state.catTouched = true));
+  $('#fCat').addEventListener('change', () => { state.catTouched = true; $('#fCatAuto').hidden = true; });
+  $('#fDesc').addEventListener('blur', () => { const el = $('#fDesc'), t = tidyDesc(el.value); if (t !== el.value) el.value = t; });
 
   $('#addRecurring').addEventListener('click', () => openRec());
   $('#recForm').addEventListener('submit', saveRec);
