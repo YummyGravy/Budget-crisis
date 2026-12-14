@@ -487,7 +487,12 @@ function startPolling() {
 function show(id) { for (const s of ['gate', 'onboard', 'who', 'notice', 'app']) $('#' + s).hidden = s !== id; }
 function notice(text) { $('#noticeText').textContent = text; show('notice'); }
 const isWide = () => matchMedia('(min-width: 720px)').matches;
+let lastView = 'home';
 function go(v) {
+  const cur = document.body.dataset.view;
+  // The gear works as a toggle: pressing it again returns to wherever you were
+  if (v === 'settings' && cur === 'settings') v = lastView;
+  else if (cur && cur !== 'settings') lastView = cur;
   if (v === 'entries' && isWide()) v = 'home';
   document.body.dataset.view = v;
   $$('[data-go]').forEach(b => b.classList.toggle('on', b.dataset.go === v));
@@ -1115,15 +1120,6 @@ function stepTextSize(dir) {
   applyTextSize(dir === 0 ? 1 : TEXT_SIZES[Math.min(TEXT_SIZES.length - 1, Math.max(0, (i < 0 ? 2 : i) + dir))]);
 }
 
-// Shows collapse-all while any Overview section is open, expand-all when all are closed.
-function syncToggleAll() {
-  const b = $('#toggleAll'); if (!b) return;
-  const closed = !$$('.overview details.section').some(d => d.open);
-  b.classList.toggle('all-closed', closed);
-  const label = closed ? 'Open sections' : 'Collapse all sections';
-  b.setAttribute('aria-label', label); b.title = label;
-}
-
 // ---------- Layout preferences (this device only) ----------
 function setSwapped(on) { document.body.classList.toggle('swapped', on); store.set('bc_swap', on); }
 function restorePrefs() {
@@ -1141,19 +1137,13 @@ function wireUI() {
     const open = store.get('bc_sections') || {}; open[d.dataset.sec] = d.open; store.set('bc_sections', open);
   }));
   $('#swapSides').addEventListener('change', e => setSwapped(e.target.checked));
-  // Overview: only one card in the left column open at a time (Entries is separate)
-  $$('#dash details.section').forEach(d => d.addEventListener('toggle', () => {
-    if (d.open) $$('#dash details.section').forEach(o => { if (o !== d && o.open) o.open = false; });
-  }));
-  { const open = $$('#dash details.section').filter(d => d.open); open.slice(1).forEach(d => { d.open = false; }); }
-  $('#toggleAll').addEventListener('click', () => {
-    const anyOpen = $$('.overview details.section').some(d => d.open);
-    if (anyOpen) $$('.overview details.section').forEach(d => { d.open = false; });
-    else { $('#dash details.section').open = true; $('#entries details.section').open = true; }
-    syncToggleAll();
-  });
-  $$('.overview details.section').forEach(d => d.addEventListener('toggle', syncToggleAll));
-  syncToggleAll();
+  // Overview left column and Manage: only one card open at a time (Entries is separate)
+  for (const sel of ['#dash details.section', '#manage details.section']) {
+    $$(sel).forEach(d => d.addEventListener('toggle', () => {
+      if (d.open) $$(sel).forEach(o => { if (o !== d && o.open) o.open = false; });
+    }));
+    $$(sel).filter(d => d.open).slice(1).forEach(d => { d.open = false; });
+  }
   $('#themeGrid').addEventListener('click', e => { const b = e.target.closest('[data-theme]'); if (b) { window.setTheme(b.dataset.theme); renderThemes(); } });
   $('#themeAnim').addEventListener('change', e => { window.setThemeAnim(e.target.checked); renderThemes(); });
   $('#themePlain').addEventListener('change', e => { window.setThemePlain(e.target.checked); renderThemes(); });
