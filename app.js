@@ -1307,7 +1307,13 @@ function wireUI() {
   $('#createBtn').addEventListener('click', e => createNewFile(e.currentTarget));
   $('#openSharedBtn').addEventListener('click', e => openShared(e.currentTarget));
   $('#signOut').addEventListener('click', async () => {
-    if (await confirmBox('Sign out on this phone?', 'Your data stays in Drive. You\'ll sign in with Google again next time.', 'Sign out')) signOutDevice();
+    const tok = getToken(true); // still inside the tap, in case saving needs a sign-in
+    if (state.pending.length) await flush(tok); // save anything still waiting first
+    const n = state.pending.length;
+    const text = n
+      ? `${n} change${n === 1 ? ' hasn\'t' : 's haven\'t'} reached Drive yet (no connection or sign-in). Signing out now will lose ${n === 1 ? 'it' : 'them'}.`
+      : 'Your data stays in Drive. You\'ll sign in with Google again next time.';
+    if (await confirmBox('Sign out on this phone?', text, n ? 'Sign out anyway' : 'Sign out')) signOutDevice();
   });
   $('#refresh').addEventListener('click', () => (tokenValid() ? refresh({ post: true }) : continueWithGoogle(null)));
 
