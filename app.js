@@ -627,6 +627,7 @@ function go(v) {
   if (v === 'settings' && cur === 'settings') v = lastView;
   else if (cur && cur !== 'settings') lastView = cur;
   if (v === 'entries' && isWide()) v = 'home';
+  if (v === 'settings') renderThemes();
   document.body.dataset.view = v;
   $$('[data-go]').forEach(b => b.classList.toggle('on', b.dataset.go === v));
   window.scrollTo({ top: 0 });
@@ -1232,7 +1233,7 @@ function renderThemes() {
   }
   $$('#themeGrid [data-theme]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.theme === cur)));
   const t = THEMES.find(x => x[0] === cur);
-  $('#themeNow').textContent = `Now using ${t ? t[1] : 'Budget Crisis (default)'}. Saved on this phone only.`;
+  $('#themeNow').textContent = `${t ? t[1] : 'Budget Crisis (default)'} · saved on this phone only`;
   $('#themeAnim').checked = !document.documentElement.classList.contains('noanim');
   $('#themePlain').checked = document.documentElement.classList.contains('plainbg');
   $('#themeSee').checked = document.documentElement.classList.contains('seethru');
@@ -1287,6 +1288,11 @@ function wireUI() {
   });
   $('#themeAnim').addEventListener('change', e => { window.setThemeAnim(e.target.checked); renderThemes(); });
   $('#themePlain').addEventListener('change', e => { window.setThemePlain(e.target.checked); renderThemes(); });
+  $('#themeChange').addEventListener('click', () => {
+    const panel = $('#themePanel'), btn = $('#themeChange'), open = panel.hidden;
+    panel.hidden = !open; btn.textContent = open ? 'Done' : 'Change'; btn.setAttribute('aria-expanded', String(open));
+    if (open) { renderThemes(); $('#themeGrid [aria-pressed="true"]')?.scrollIntoView({ block: 'nearest' }); }
+  });
   $('#themeSee').addEventListener('change', e => { window.setThemeSee(e.target.checked); renderThemes(); });
   $('#showBills').addEventListener('change', e => { state.showBills = e.target.checked; store.set('bc_bills', state.showBills); renderEntries(); });
   $('#addPerson').addEventListener('click', () => openPerson());

@@ -9,9 +9,9 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=21">
-  <link rel="stylesheet" href="themes.css?v=21">
-  <script src="themes.js?v=21"></script>
+  <link rel="stylesheet" href="styles.css?v=22">
+  <link rel="stylesheet" href="themes.css?v=22">
+  <script src="themes.js?v=22"></script>
 </head>
 <body data-view="home">
   <div id="wx" aria-hidden="true"></div>
@@ -118,7 +118,6 @@
         <section id="entries" class="col">
           <details class="card section entries-card" data-sec="entries" open>
             <summary><h2>Entries</h2><span id="entryCount" class="muted small"></span><button type="button" class="add-inline" data-add aria-label="Add purchase">+ Add</button></summary>
-            <label class="toggle-row bills-toggle"><span>Show upcoming bills</span><input type="checkbox" id="showBills" class="switch"></label>
             <div class="filters">
               <div class="frow">
                 <select id="fWho" class="fsel" aria-label="Filter by name"></select>
@@ -180,21 +179,28 @@
               <button type="button" class="btn small" data-fs="0">Reset</button>
             </div>
           </div>
-          <div class="set-row" style="border-bottom:0;padding-bottom:0">
+          <div class="set-row">
             <div><div>Theme</div><div class="muted small" id="themeNow"></div></div>
+            <button type="button" id="themeChange" class="btn small" aria-expanded="false" aria-controls="themePanel">Change</button>
           </div>
-          <div id="themeGrid" class="theme-grid" role="group" aria-label="Themes"></div>
+          <div id="themePanel" class="theme-panel" hidden>
+            <div id="themeGrid" class="theme-grid" role="group" aria-label="Themes"></div>
+            <label class="set-row toggle-row">
+              <div><div>Animated backgrounds</div><div class="muted small">Themes with a ⚡ badge move, which uses a bit more battery. Off stops all movement.</div></div>
+              <input type="checkbox" id="themeAnim" class="switch">
+            </label>
+            <label class="set-row toggle-row">
+              <div><div>See-through panels</div><div class="muted small">Lyric Buddy style: the background shows through. Harder to read on busy themes.</div></div>
+              <input type="checkbox" id="themeSee" class="switch">
+            </label>
+            <label class="set-row toggle-row">
+              <div><div>Plain background</div><div class="muted small">Keep the theme's colours, drop its background art.</div></div>
+              <input type="checkbox" id="themePlain" class="switch">
+            </label>
+          </div>
           <label class="set-row toggle-row">
-            <div><div>Animated backgrounds</div><div class="muted small">Themes with a ⚡ badge move, which uses a bit more battery. Off stops all movement.</div></div>
-            <input type="checkbox" id="themeAnim" class="switch">
-          </label>
-          <label class="set-row toggle-row">
-            <div><div>See-through panels</div><div class="muted small">Lyric Buddy style: the background shows through. Harder to read on busy themes.</div></div>
-            <input type="checkbox" id="themeSee" class="switch">
-          </label>
-          <label class="set-row toggle-row">
-            <div><div>Plain background</div><div class="muted small">Keep the theme's colours, drop its background art.</div></div>
-            <input type="checkbox" id="themePlain" class="switch">
+            <div><div>Show upcoming bills in Entries</div><div class="muted small">Lists recurring bills that haven't posted yet, greyed out.</div></div>
+            <input type="checkbox" id="showBills" class="switch">
           </label>
           <label class="set-row toggle-row">
             <div><div>Swap sides</div><div class="muted small">Entries on the left, totals on the right (wide screens).</div></div>
@@ -328,9 +334,9 @@
 
   <div id="toast" class="toast" role="status" hidden></div>
 
-  <script src="config.js?v=21"></script>
+  <script src="config.js?v=22"></script>
   <script src="https://accounts.google.com/gsi/client" async></script>
-  <script src="themes-fx.js?v=21"></script>
-  <script src="app.js?v=21"></script>
+  <script src="themes-fx.js?v=22"></script>
+  <script src="app.js?v=22"></script>
 </body>
 </html>
