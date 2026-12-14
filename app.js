@@ -42,7 +42,7 @@ const state = {
   transfers: [], recurring: [],
   catMemory: new Map(),      // description (lower) → last category
   descriptions: [],
-  filter: 'All', search: '', showBills: false, editingPerson: null,
+  filter: 'All', cat: 'All', search: '', showBills: false, editingPerson: null,
   editing: null, editingRec: null, catTouched: false,
 };
 
@@ -814,12 +814,18 @@ function renderCats() {
 }
 
 function renderEntries() {
-  const chips = ['All', ...payers(), 'Owed'];
-  if (!chips.includes(state.filter)) state.filter = 'All';
-  $('#chips').innerHTML = chips.map(c => `<button type="button" class="${state.filter === c ? 'on' : ''}" data-chip="${esc(c)}">${esc(c)}</button>`).join('');
+  const who = ['All', ...payers(), 'Owed'];
+  if (!who.includes(state.filter)) state.filter = 'All';
+  const opt = (v, label, cur) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(label)}</option>`;
+  $('#fWho').innerHTML = who.map(c => opt(c, c === 'All' ? 'Everyone' : c === 'Owed' ? 'Owed only' : c, state.filter)).join('');
+  const cats = [...new Set([...state.settings.categories, ...state.purchases.map(p => p.category)].filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  if (state.cat !== 'All' && !cats.includes(state.cat)) cats.push(state.cat);
+  $('#fCatSel').innerHTML = opt('All', 'All categories', state.cat) + cats.map(c => opt(c, c, state.cat)).join('');
+  $('#fWho').classList.toggle('on', state.filter !== 'All'); $('#fCatSel').classList.toggle('on', state.cat !== 'All');
   $('#showBills').checked = state.showBills;
   const q = state.search.trim().toLowerCase();
   const match = p => (state.filter === 'All' || (state.filter === 'Owed' ? (!p.settled && p.payer !== JOINT) : p.payer === state.filter)) &&
+    (state.cat === 'All' || p.category === state.cat) &&
     (!q || `${p.description} ${p.category} ${p.notes || ''}`.toLowerCase().includes(q));
   const rows = state.purchases.filter(match);
   const upcoming = state.showBills && state.filter !== 'Owed'
@@ -1280,7 +1286,7 @@ function wireUI() {
   $$('dialog.sheet').forEach(d => d.addEventListener('click', e => { if (e.target === d) d.close(); }));
 
   document.addEventListener('click', e => {
-    const t = e.target.closest('[data-transfer],[data-undo],[data-edit],[data-rec],[data-chip],[data-claim],[data-import],[data-person],[data-delcat]'); if (!t) return;
+    const t = e.target.closest('[data-transfer],[data-undo],[data-edit],[data-rec],[data-claim],[data-import],[data-person],[data-delcat]'); if (!t) return;
     if (t.dataset.import !== undefined) $('#importFile').click();
     else if (t.dataset.person) openPerson(t.dataset.person);
     else if (t.dataset.delcat) {
@@ -1293,9 +1299,10 @@ function wireUI() {
     else if (t.dataset.undo) undoTransfer(t.dataset.undo);
     else if (t.dataset.edit) openEntry(state.purchases.find(p => p.id === t.dataset.edit));
     else if (t.dataset.rec) openRec(state.recurring.find(r => r.id === t.dataset.rec));
-    else if (t.dataset.chip) { state.filter = t.dataset.chip; renderEntries(); }
   });
   $('#search').addEventListener('input', debounce(e => { state.search = e.target.value; renderEntries(); }, 150));
+  $('#fWho').addEventListener('change', e => { state.filter = e.target.value; renderEntries(); });
+  $('#fCatSel').addEventListener('change', e => { state.cat = e.target.value; renderEntries(); });
   $('#searchBtn').addEventListener('click', () => {
     const inp = $('#search'), btn = $('#searchBtn');
     if (inp.hidden) { inp.hidden = false; btn.setAttribute('aria-expanded', 'true'); btn.classList.add('on'); inp.focus(); }
