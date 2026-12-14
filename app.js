@@ -31,6 +31,7 @@ const CATEGORY_RULES = [
 ];
 
 // ---------- Setup ----------
+const byName = (a, b) => String(a).localeCompare(String(b), undefined, { sensitivity: 'base' });
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 
@@ -849,8 +850,8 @@ function renderBiggest() {
 function renderCats() {
   const totals = new Map();
   for (const p of state.purchases) totals.set(p.category, round2((totals.get(p.category) || 0) + Number(p.amount)));
-  const rows = [...totals].filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
-  const max = rows[0]?.[1] || 1;
+  const rows = [...totals].filter(([, v]) => v > 0).sort((a, b) => byName(a[0], b[0]));
+  const max = Math.max(1, ...rows.map(r => r[1]));
   $('#cats').innerHTML = rows.length ? rows.map(([c, v]) => `<div class="cat-row">
       <span>${esc(c)}</span><div class="track"><i style="width:${(v / max) * 100}%"></i></div>
       <span class="money">${money(v)}</span></div>`).join('')
@@ -862,7 +863,7 @@ function renderEntries() {
   if (!who.includes(state.filter)) state.filter = 'All';
   const opt = (v, label, cur) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(label)}</option>`;
   $('#fWho').innerHTML = who.map(c => opt(c, c === 'All' ? 'Everyone' : c === 'Owed' ? 'Owed only' : c, state.filter)).join('');
-  const cats = [...new Set([...state.settings.categories, ...state.purchases.map(p => p.category)].filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  const cats = [...new Set([...state.settings.categories, ...state.purchases.map(p => p.category)].filter(Boolean))].sort(byName);
   if (state.cat !== 'All' && !cats.includes(state.cat)) cats.push(state.cat);
   $('#fCatSel').innerHTML = opt('All', 'All categories', state.cat) + cats.map(c => opt(c, c, state.cat)).join('');
   $('#fWho').classList.toggle('on', state.filter !== 'All'); $('#fCatSel').classList.toggle('on', state.cat !== 'All');
@@ -943,7 +944,7 @@ function renderSettings() {
         <div class="muted small">Card closes on the ${ord(p.closing_day)} · ${p.email ? esc(p.email) : 'hasn\'t signed in yet'}</div></div>
       <span class="muted">Edit</span></button>`).join('') + `<div class="item">${dot(JOINT)}<div class="grow">${JOINT}<div class="muted small">The shared account</div></div></div>`;
   // categories
-  const cats = state.settings.categories;
+  const cats = [...state.settings.categories].sort(byName);
   $('#catCount').textContent = `${cats.length}`;
   $('#catList').innerHTML = cats.map(c => `<span class="cat-chip">${esc(c)}<button type="button" data-delcat="${esc(c)}" aria-label="Remove ${esc(c)}">×</button></span>`).join('');
 }
@@ -955,7 +956,7 @@ function payerRadios(box, groupName, selected, disabled = false) {
 }
 function fillCats(sel, value) {
   const base = state.settings?.categories?.length ? state.settings.categories : DEFAULT_CATEGORIES;
-  const list = base.includes(value) || !value ? [...base] : [...base, value];
+  const list = (base.includes(value) || !value ? [...base] : [...base, value]).sort(byName);
   sel.innerHTML = list.map(c => `<option ${c === value ? 'selected' : ''}>${esc(c)}</option>`).join('');
 }
 function openEntry(p = null) {
@@ -1239,6 +1240,29 @@ function renderThemes() {
   $('#themeSee').checked = document.documentElement.classList.contains('seethru');
 }
 
+// ---------- Share this app ----------
+const appUrl = () => location.origin + location.pathname.replace(/index\.html$/, '');
+function renderShareQR() {
+  const box = $('#shareQR'); if (!box || box.dataset.url === appUrl()) return;
+  $('#shareUrl').textContent = appUrl().replace(/^https?:\/\//, '');
+  if (typeof window.qrcode !== 'function') { box.textContent = 'QR code unavailable offline.'; return; }
+  const qr = window.qrcode(0, 'M'); qr.addData(appUrl()); qr.make();
+  const n = qr.getModuleCount(); let d = '';
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) d += `M${c},${r}h1v1h-1z`;
+  // Always black on white with a quiet border, whatever the theme, so every camera can read it.
+  box.innerHTML = `<svg viewBox="-4 -4 ${n + 8} ${n + 8}" role="img" aria-label="QR code for ${esc(appUrl())}" shape-rendering="crispEdges"><rect x="-4" y="-4" width="${n + 8}" height="${n + 8}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
+  box.dataset.url = appUrl();
+}
+async function copyAppLink(quiet = false) {
+  try { await navigator.clipboard.writeText(appUrl()); toast('Link copied'); }
+  catch { if (!quiet) toast(appUrl()); }
+}
+async function shareApp() {
+  const data = { title: 'Budget Crisis', text: 'Budget Crisis: our shared purchase tracker', url: appUrl() };
+  if (navigator.share) { try { await navigator.share(data); } catch (e) { if (e.name !== 'AbortError') copyAppLink(); } }
+  else copyAppLink();
+}
+
 // ---------- Text size (this device only) ----------
 const TEXT_SIZES = [0.85, 0.92, 1, 1.08, 1.16, 1.25, 1.35, 1.5];
 // The phone's own font size (Android Settings › Display › Font size), read through Chrome's
@@ -1301,7 +1325,7 @@ function wireUI() {
   }));
   $('#swapSides').addEventListener('change', e => setSwapped(e.target.checked));
   // Overview left column and Manage: only one card open at a time (Entries is separate)
-  for (const sel of ['#dash details.section', '#manage details.section']) {
+  for (const sel of ['#dash details.section', '#manage details.section', '#settings details.section']) {
     $$(sel).forEach(d => d.addEventListener('toggle', () => {
       if (d.open) $$(sel).forEach(o => { if (o !== d && o.open) o.open = false; });
     }));
@@ -1315,6 +1339,9 @@ function wireUI() {
   });
   $('#themeAnim').addEventListener('change', e => { window.setThemeAnim(e.target.checked); renderThemes(); });
   $('#themePlain').addEventListener('change', e => { window.setThemePlain(e.target.checked); renderThemes(); });
+  $('#shareApp').addEventListener('click', shareApp);
+  $('#copyAppLink').addEventListener('click', () => copyAppLink());
+  $$('#settings details.section[data-sec="share"]').forEach(d => d.addEventListener('toggle', () => d.open && renderShareQR()));
   $('#themeChange').addEventListener('click', () => {
     const panel = $('#themePanel'), btn = $('#themeChange'), open = panel.hidden;
     panel.hidden = !open; btn.textContent = open ? 'Done' : 'Change'; btn.setAttribute('aria-expanded', String(open));

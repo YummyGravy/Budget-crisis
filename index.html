@@ -10,9 +10,9 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=24">
-  <link rel="stylesheet" href="themes.css?v=24">
-  <script src="themes.js?v=24"></script>
+  <link rel="stylesheet" href="styles.css?v=25">
+  <link rel="stylesheet" href="themes.css?v=25">
+  <script src="themes.js?v=25"></script>
 </head>
 <body data-view="home">
   <div id="wx" aria-hidden="true"></div>
@@ -224,6 +224,21 @@
           <p id="copyLink" class="small"></p>
         </details>
 
+        <details class="card section" data-sec="share">
+          <summary><h2>Share this app</h2></summary>
+          <p class="muted small">Scan with another phone's camera to open Budget Crisis. They'll still need the data file shared with them (Manage › People).</p>
+          <div class="share-box">
+            <div id="shareQR" class="share-qr"></div>
+            <div class="share-side">
+              <div id="shareUrl" class="small share-url"></div>
+              <div class="row-btns">
+                <button type="button" id="shareApp" class="btn primary">Share link</button>
+                <button type="button" id="copyAppLink" class="btn">Copy</button>
+              </div>
+            </div>
+          </div>
+        </details>
+
         <details class="card section" data-sec="account">
           <summary><h2>Account</h2></summary>
           <p class="muted" id="whoami"></p>
@@ -335,9 +350,10 @@
 
   <div id="toast" class="toast" role="status" hidden></div>
 
-  <script src="config.js?v=24"></script>
+  <script src="config.js?v=25"></script>
   <script src="https://accounts.google.com/gsi/client" async></script>
-  <script src="themes-fx.js?v=24"></script>
-  <script src="app.js?v=24"></script>
+  <script src="themes-fx.js?v=25"></script>
+  <script src="qrcode.js?v=25" defer></script>
+  <script src="app.js?v=25"></script>
 </body>
 </html>
