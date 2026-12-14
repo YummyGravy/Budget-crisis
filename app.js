@@ -1173,7 +1173,7 @@ function wireUI() {
   $('#nextCycle').addEventListener('click', () => showCycle(addMonths(state.cycleStart, 1)));
   $('#cycleLabel').addEventListener('click', () => showCycle(cycleStartFor(todayISO())));
 
-  $('#fab').addEventListener('click', () => openEntry());
+  $$('[data-add]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); openEntry(); }));
   $('#entryForm').addEventListener('submit', saveEntry);
   $('#fDelete').addEventListener('click', deleteEntry);
   $('#fDesc').addEventListener('input', () => {

@@ -109,7 +109,7 @@ body[data-view="manage"] #manage, body[data-view="settings"] #settings { display
 .reminder { background: var(--warn-soft); color: var(--warn); border-radius: 12px; padding: 10px 14px; font-weight: 600; font-size: 14px; }
 
 /* ---------- Summary ---------- */
-.sum-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.sum-grid { display: grid; grid-template-columns: 1fr 76px 1fr 1fr; align-items: end; gap: 8px; }
 .sum-grid .k { font-size: 12px; color: var(--muted); }
 .sum-grid .v { font-size: 19px; font-weight: 700; letter-spacing: -.3px; }
 .bar { height: 8px; background: var(--soft); border-radius: 99px; overflow: hidden; margin: 12px 0 8px; display: flex; }
@@ -163,15 +163,9 @@ body[data-view="manage"] #manage, body[data-view="settings"] #settings { display
 .row-btns { display: flex; gap: 8px; flex-wrap: wrap; }
 
 /* ---------- FAB & bottom tabs ---------- */
-.fab {
-  position: fixed; right: 18px; bottom: calc(76px + var(--safe-b)); z-index: 6;
-  width: 58px; height: 58px; border-radius: 18px; border: 0;
-  background: var(--accent); color: var(--accent-ink); font-size: 30px; line-height: 1;
-  box-shadow: 0 6px 18px rgba(0,0,0,.18);
-}
 .tabs-bottom {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 5;
-  display: grid; grid-template-columns: repeat(3, 1fr);
+  display: grid; grid-template-columns: 1fr 76px 1fr 1fr; align-items: end;
   background: var(--card); border-top: 1px solid var(--line); padding-bottom: var(--safe-b);
 }
 .tabs-bottom button { border: 0; background: none; padding: 8px 0 10px; display: grid; justify-items: center; gap: 1px; font-size: 12px; color: var(--muted); }
@@ -195,7 +189,7 @@ dialog.sheet form { display: grid; gap: 12px; padding: 18px; }
 .amount-wrap span { font-size: 26px; color: var(--muted); }
 .amount-wrap input { border: 0; font-size: 30px; font-weight: 700; padding: 6px 0; outline: none; }
 .amount-wrap:focus-within { outline: 2px solid var(--accent); border-color: transparent; }
-.seg { border: 0; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.seg { border: 0; padding: 0; margin: 0; display: grid; grid-template-columns: 1fr 76px 1fr 1fr; align-items: end; gap: 6px; }
 .seg legend { font-size: 13px; color: var(--muted); margin-bottom: 5px; padding: 0; }
 .seg label { display: block; }
 .seg input { position: absolute; opacity: 0; width: 1px; height: 1px; }
@@ -223,7 +217,6 @@ dialog.sheet form { display: grid; gap: 12px; padding: 18px; }
   .tabs-bottom { display: none; }
   .tabs-top { display: flex; }
   .main { padding: 16px 18px 40px; }
-  .fab { bottom: 28px; right: 28px; }
   .toast { bottom: 40px; }
   .overview { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
   body[data-view="home"] #dash { display: grid; }
@@ -235,7 +228,6 @@ dialog.sheet form { display: grid; gap: 12px; padding: 18px; }
   .overview { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 20px; }
   body.swapped .overview { grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); }
 }
-body[data-view="manage"] .fab, body[data-view="settings"] .fab { display: none; }
 
 .reminder.backup { background: var(--soft); color: var(--ink); display: flex; align-items: center; justify-content: space-between; gap: 10px; font-weight: 550; }
 
@@ -341,8 +333,8 @@ body[data-view="manage"] .overview, body[data-view="settings"] .overview { displ
 #dash, #entries, #manage, #settings { height: 100%; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 #dash { --pt: 12px; padding: var(--pt) 12px 96px; }
 #entries { padding: 12px 12px 12px; }
-#manage, #settings { padding: 12px 12px 40px; max-width: 784px; }
-.fab { bottom: calc(76px + var(--safe-b)); }
+/* Full-width scroll area so swipes on the background beside the cards scroll too; content stays 760px wide */
+#manage, #settings { width: 100%; max-width: none; padding: 12px max(12px, calc((100% - 760px) / 2)) 40px; }
 
 /* Entries: the card fills the column; only the list scrolls, so the card's rounded corners always show */
 #entries { overflow: hidden; flex-direction: column; }
@@ -351,7 +343,7 @@ body[data-view="manage"] .overview, body[data-view="settings"] .overview { displ
 .entries-card > summary, .entries-card > .bills-toggle, .entries-card > .filters { flex: none; }
 .entries-card > .bills-toggle { margin-top: 0; margin-bottom: 8px; }
 .entries-card > .filters { margin-bottom: 0; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
-.entries-card > #list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; margin: 0 !important; padding: 0 14px 84px; }
+.entries-card > #list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; margin: 0 !important; padding: 0 14px 12px; }
 
 /* Filter row: one segmented control across the card, search icon on the right */
 .frow { display: flex; align-items: center; gap: 8px; }
@@ -364,15 +356,14 @@ body[data-view="manage"] .overview, body[data-view="settings"] .overview { displ
 .filters #search { margin-top: 8px; width: 100%; }
 
 /* Long lists inside Manage / Settings sections scroll inside the section */
-#transfers, #recurringList, #peopleList { max-height: 46vh; overflow-y: auto; overscroll-behavior: contain; }
-#themeGrid { max-height: 52vh; overflow-y: auto; overscroll-behavior: contain; padding: 2px; }
+#transfers, #recurringList, #peopleList { max-height: 46vh; overflow-y: auto; }
+#themeGrid { max-height: 52vh; overflow-y: auto; padding: 2px; }
 
 @media (min-width: 720px) {
   .overview { display: grid; padding: 0 18px; }
   #dash { --pt: 16px; padding: var(--pt) 4px 40px; }
   #entries { padding: 16px 4px 16px; }
-  #manage, #settings { padding: 16px 18px 40px; }
-  .fab { bottom: 28px; }
+  #manage, #settings { padding: 16px max(18px, calc((100% - 760px) / 2)) 40px; }
 }
 
 /* Compact Entries: thinner rows so more fit on screen */
@@ -390,3 +381,19 @@ body[data-view="manage"] .overview, body[data-view="settings"] .overview { displ
 #list .entry .s { font-size: 12px; margin-top: 1px; }
 #list .entry .r { grid-auto-flow: column; align-items: center; gap: 6px; }
 #list .entry .r .badge { order: -1; padding-top: 1px; padding-bottom: 1px; }
+
+/* Cards slide open and closed (Chrome 131+; other browsers just snap) */
+html { interpolate-size: allow-keywords; }
+details.section:not(.entries-card)::details-content { display: flow-root; height: 0; overflow: clip; transition: height .26s ease, content-visibility .26s allow-discrete; }
+details.section:not(.entries-card)[open]::details-content { height: auto; }
+@media (prefers-reduced-motion: reduce) { details.section::details-content { transition: none !important; } }
+
+/* Add purchase: raised button in the bottom bar (folded), "+ Add" in the Entries header (unfolded) */
+.tabs-bottom .add-tab { padding: 0 0 8px; align-self: center; }
+.tabs-bottom .add-tab i { font-style: normal; display: grid; place-items: center; width: 52px; height: 52px; margin-top: -18px; border-radius: 16px; background: var(--accent); color: var(--accent-ink, #fff); font-size: 30px; line-height: 1; font-weight: 400; box-shadow: 0 4px 14px rgba(0,0,0,.2); border: 3px solid var(--card); }
+.tabs-bottom .add-tab:active i { transform: scale(.94); }
+.add-inline { display: none; }
+@media (min-width: 720px) {
+  .entries-card > summary .add-inline { display: inline-flex; align-items: center; flex: none; margin-left: auto; border: 0; border-radius: 99px; padding: 6px 14px; background: var(--accent); color: var(--accent-ink, #fff); font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+  .entries-card > summary .add-inline + * , .entries-card > summary:has(.add-inline)::after { margin-left: 10px; }
+}

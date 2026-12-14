@@ -456,3 +456,6 @@ html.themed:not(#_) .fseg button { color: var(--ink); background: transparent; }
 html.themed:not(#_) .fseg button.on, html.themed:not(#_) .search-btn.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 /* Theme fonts with wide figures made amounts look spaced out ("$80 . 00") */
 html.themed .money { font-variant-numeric: normal; }
+
+html.themed .tabs-bottom .add-tab i, html.themed .add-inline { background: var(--accent) !important; color: var(--on-accent) !important; }
+html.themed .tabs-bottom .add-tab i { border-color: var(--surface); }
