@@ -955,9 +955,8 @@ function renderSettings() {
   const ord = n => n + ([11, 12, 13].includes(n % 100) ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] || 'th'));
   $('#peopleList').innerHTML = people().map(p => `<button class="item" data-person="${esc(p.name)}">
       ${dot(p.name)}
-      <div class="grow">${esc(p.name)}${p.name === state.me ? ' <span class="muted small">(you)</span>' : ''}
-        <div class="muted small">Card closes on the ${ord(p.closing_day)} · ${p.email ? esc(p.email) : 'hasn\'t signed in yet'}</div></div>
-      <span class="muted">Edit</span></button>`).join('') + `<div class="item">${dot(JOINT)}<div class="grow">${JOINT}<div class="muted small">The shared account</div></div></div>`;
+      <div class="grow">${esc(p.name)}${p.name === state.me ? ' <span class="muted small">(you)</span>' : ''}</div>
+      <span class="muted">Edit</span></button>`).join('') + `<div class="item">${dot(JOINT)}<div class="grow">${JOINT}</div></div>`;
   // categories
   const cats = [...state.settings.categories].sort(byName);
   $('#catCount').textContent = `${cats.length}`;
