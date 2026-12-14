@@ -408,3 +408,6 @@ details.section:not(.entries-card)[open]::details-content { height: auto; }
 .theme-panel { border-bottom: 1px solid var(--line); padding-bottom: 4px; }
 .theme-panel > .set-row:last-child { border-bottom: 0; }
 #themeChange { flex: none; }
+
+.set-row:has(.textsize) { flex-wrap: wrap; row-gap: 8px; }
+.textsize .btn { white-space: nowrap; }

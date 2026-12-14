@@ -1241,19 +1241,43 @@ function renderThemes() {
 
 // ---------- Text size (this device only) ----------
 const TEXT_SIZES = [0.85, 0.92, 1, 1.08, 1.16, 1.25, 1.35, 1.5];
-function applyTextSize(z) {
+// The phone's own font size (Android Settings › Display › Font size), read through Chrome's
+// <meta name="text-scale">: with it, the browser's default text size follows the phone. 1 where unsupported.
+function phoneTextScale() {
+  const probe = document.createElement('div');
+  probe.style.cssText = 'position:absolute;visibility:hidden;font-size:medium;zoom:1';
+  document.body.appendChild(probe);
+  const px = parseFloat(getComputedStyle(probe).fontSize) || 16;
+  probe.remove();
+  return px / 16;
+}
+const nearestSize = x => TEXT_SIZES.reduce((best, z) => (Math.abs(z - x) < Math.abs(best - x) ? z : best), 1);
+const themeSizes = () => store.get('bc_textsize_by_theme') || {};
+const curTheme = () => window.currentTheme?.() || 'default';
+// Size for the current theme: what you picked for it, otherwise whatever matches the phone.
+function autoTextSize() { return nearestSize(phoneTextScale()); }
+function syncTextSize() {
+  const own = themeSizes()[curTheme()];
+  applyTextSize(own ?? autoTextSize(), own === undefined);
+}
+function applyTextSize(z, auto = false) {
   z = TEXT_SIZES.includes(z) ? z : 1;
   document.documentElement.style.zoom = z === 1 ? '' : String(z);
   document.documentElement.style.setProperty('--z', String(z));
-  store.set('bc_textsize', z);
-  const by = store.get('bc_textsize_by_theme') || {}; by[window.currentTheme?.() || 'default'] = z; store.set('bc_textsize_by_theme', by);
+  store.set('bc_textsize', z); // lets the next launch start at the right size before the app loads
   $$('.fs-val').forEach(el => (el.textContent = Math.round(z * 100) + '%'));
+  $$('.fs-note').forEach(el => (el.textContent = auto ? 'Matches your phone\'s font size. Tap A⁻ / A⁺ to set this theme\'s own size.' : 'Set for this theme. "Match phone" goes back to your phone\'s font size.'));
+  $$('[data-fs="0"]').forEach(b => (b.disabled = auto));
   $$('[data-fs="-1"]').forEach(b => (b.disabled = z === TEXT_SIZES[0]));
   $$('[data-fs="1"]').forEach(b => (b.disabled = z === TEXT_SIZES.at(-1)));
 }
 function stepTextSize(dir) {
+  const by = themeSizes();
+  if (dir === 0) { delete by[curTheme()]; store.set('bc_textsize_by_theme', by); return syncTextSize(); }
   const cur = store.get('bc_textsize') || 1, i = TEXT_SIZES.indexOf(cur);
-  applyTextSize(dir === 0 ? 1 : TEXT_SIZES[Math.min(TEXT_SIZES.length - 1, Math.max(0, (i < 0 ? 2 : i) + dir))]);
+  const z = TEXT_SIZES[Math.min(TEXT_SIZES.length - 1, Math.max(0, (i < 0 ? 2 : i) + dir))];
+  by[curTheme()] = z; store.set('bc_textsize_by_theme', by);
+  applyTextSize(z);
 }
 
 // ---------- Layout preferences (this device only) ----------
@@ -1267,7 +1291,10 @@ function restorePrefs() {
 
 function wireUI() {
   restorePrefs();
-  applyTextSize(store.get('bc_textsize') || 1);
+  // One-time: last update saved 100% for the current theme without being asked; let it follow the phone instead.
+  if (!store.get('bc_ts_v2')) { const by = themeSizes(); for (const k in by) if (by[k] === 1) delete by[k]; store.set('bc_textsize_by_theme', by); store.set('bc_ts_v2', true); }
+  syncTextSize();
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncTextSize(); }); // phone setting changed?
   $$('[data-fs]').forEach(b => b.addEventListener('click', () => stepTextSize(Number(b.dataset.fs))));
   $$('details.section').forEach(d => d.addEventListener('toggle', () => {
     const open = store.get('bc_sections') || {}; open[d.dataset.sec] = d.open; store.set('bc_sections', open);
@@ -1283,7 +1310,7 @@ function wireUI() {
   $('#themeGrid').addEventListener('click', e => {
     const b = e.target.closest('[data-theme]'); if (!b) return;
     window.setTheme(b.dataset.theme);
-    applyTextSize((store.get('bc_textsize_by_theme') || {})[b.dataset.theme] ?? 1); // each theme keeps its own text size
+    syncTextSize(); // each theme keeps its own text size, or follows the phone
     renderThemes();
   });
   $('#themeAnim').addEventListener('change', e => { window.setThemeAnim(e.target.checked); renderThemes(); });

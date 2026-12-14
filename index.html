@@ -3,15 +3,16 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="text-scale" content="scale">
   <title>Budget Crisis</title>
   <meta name="theme-color" content="#f6f5f2" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#121214" media="(prefers-color-scheme: dark)">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=23">
-  <link rel="stylesheet" href="themes.css?v=23">
-  <script src="themes.js?v=23"></script>
+  <link rel="stylesheet" href="styles.css?v=24">
+  <link rel="stylesheet" href="themes.css?v=24">
+  <script src="themes.js?v=24"></script>
 </head>
 <body data-view="home">
   <div id="wx" aria-hidden="true"></div>
@@ -171,12 +172,12 @@
         <details class="card section" data-sec="appearance" open>
           <summary><h2>Appearance</h2></summary>
           <div class="set-row">
-            <div><div>Text size</div><div class="muted small">Makes everything bigger or smaller on this phone.</div></div>
+            <div><div>Text size</div><div class="muted small fs-note"></div></div>
             <div class="textsize" role="group" aria-label="Text size">
               <button type="button" class="btn small" data-fs="-1" aria-label="Smaller text">A<sup>−</sup></button>
               <span class="fs-val"></span>
               <button type="button" class="btn small" data-fs="1" aria-label="Larger text">A<sup>+</sup></button>
-              <button type="button" class="btn small" data-fs="0">Reset</button>
+              <button type="button" class="btn small" data-fs="0">Match phone</button>
             </div>
           </div>
           <div class="set-row">
@@ -334,9 +335,9 @@
 
   <div id="toast" class="toast" role="status" hidden></div>
 
-  <script src="config.js?v=23"></script>
+  <script src="config.js?v=24"></script>
   <script src="https://accounts.google.com/gsi/client" async></script>
-  <script src="themes-fx.js?v=23"></script>
-  <script src="app.js?v=23"></script>
+  <script src="themes-fx.js?v=24"></script>
+  <script src="app.js?v=24"></script>
 </body>
 </html>
