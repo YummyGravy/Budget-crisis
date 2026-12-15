@@ -30,7 +30,7 @@ const CATEGORY_RULES = [
   ['Fun', ['movie', 'concert', 'game', 'liquor', 'wine', 'brewery']],
 ];
 
-const APP_VERSION = '1.35'; // bump with each release (matches the ?v= number in index.html)
+const APP_VERSION = '1.36'; // bump with each release (matches the ?v= number in index.html)
 // ---------- Setup ----------
 const byName = (a, b) => String(a).localeCompare(String(b), undefined, { sensitivity: 'base' });
 const $ = (s, el = document) => el.querySelector(s);
@@ -826,8 +826,8 @@ function renderReminders() {
     const sts = Object.keys(limits()).map(c => limitStatus(c));
     for (const st of sts.filter(x => x.level === 'over'))
       out.push(`<div class="reminder over">${esc(st.cat)} is ${money(st.spent - st.limit)} over its ${money(st.limit)} limit this cycle.</div>`);
-    const near = sts.filter(x => x.level === 'near');
-    if (near.length) out.push(`<div class="reminder near">Getting close: ${near.map(x => `${esc(x.cat)} ${pctOf(x.spent, x.limit)}% (${money(x.left)} left)`).join(', ')}.</div>`);
+    for (const st of sts.filter(x => x.level === 'near'))
+      out.push(`<div class="reminder near">${esc(st.cat)} is at ${pctOf(st.spent, st.limit)}% of its ${money(st.limit)} limit (${money(st.left)} left).</div>`);
   }
   if (!state.data.purchases.length && !state.data.recurring.length)
     out.push(`<div class="reminder backup">No entries yet. Import your old sheet or a recurring-bills list?
@@ -837,6 +837,7 @@ function renderReminders() {
 }
 
 function renderOwed() {
+  const owedOpen = store.get('bc_owed_open') || {}; // each person's card: collapsed (name + total) unless opened
   const today = todayISO();
   const whole = n => usd0.format(Math.round(n)); // whole dollars on screen; exact amount on hover and in the transfer dialog
   const cards = names().map(person => {
@@ -844,17 +845,17 @@ function renderOwed() {
     const close = nextClosing(closingDay(person), today); const days = daysBetween(today, close);
     const due = amt > 0 && days <= state.settings.reminder_days;
     const what = amt === 0 ? 'All paid back' : amt < 0 ? 'Owes joint' : `${items.length} item${items.length === 1 ? '' : 's'}`;
-    return `<div class="owed ${due ? 'due' : ''}">
-      <div class="o-top"><span class="who">${dot(person)}${esc(person)}</span><span class="amt money ${amt < 0 ? 'neg' : ''}" title="${money(Math.abs(amt))}">${whole(Math.abs(amt))}</span></div>
+    return `<details class="owed ${due ? 'due' : ''}" data-owed="${esc(person)}"${owedOpen[person] ? ' open' : ''}>
+      <summary class="o-top"><span class="who">${dot(person)}${esc(person)}</span><span class="amt money ${amt < 0 ? 'neg' : ''}" title="${money(Math.abs(amt))}">${whole(Math.abs(amt))}</span></summary>
       <div class="meta">${what} · closes ${fmtDate(close)}${days === 0 ? ' (today)' : ` · ${days}d`}</div>
       <button class="btn small ${due ? 'primary' : ''}" data-transfer="${esc(person)}" ${amt === 0 ? 'disabled' : ''}>Record transfer</button>
-    </div>`;
+    </details>`;
   });
   const joint = state.purchases.filter(p => p.payer === JOINT);
-  cards.push(`<div class="owed joint">
-      <div class="o-top"><span class="who">${dot(JOINT)}${JOINT}</span><span class="amt money" title="${money(sum(joint))}">${whole(sum(joint))}</span></div>
+  cards.push(`<details class="owed joint" data-owed="${JOINT}"${owedOpen[JOINT] ? ' open' : ''}>
+      <summary class="o-top"><span class="who">${dot(JOINT)}${JOINT}</span><span class="amt money" title="${money(sum(joint))}">${whole(sum(joint))}</span></summary>
       <div class="meta">Paid from joint · ${joint.length} entr${joint.length === 1 ? 'y' : 'ies'} this cycle</div>
-    </div>`);
+    </details>`);
   $('#owed').innerHTML = cards.join('');
 }
 
@@ -1531,6 +1532,11 @@ function wireUI() {
   $('#themePlain').addEventListener('change', e => { window.setThemePlain(e.target.checked); renderThemes(); });
   $('#catEditForm').addEventListener('submit', saveCatDialog);
   $('#limitList').addEventListener('change', e => { const i = e.target.closest('[data-limit]'); if (i) saveLimitInput(i); });
+  // Owed back: each person's card opens and closes on its own; remembered on this phone.
+  $('#owed').addEventListener('toggle', e => {
+    const d = e.target; if (!d.matches?.('details[data-owed]')) return;
+    const o = store.get('bc_owed_open') || {}; o[d.dataset.owed] = d.open; store.set('bc_owed_open', o);
+  }, true);
   $('#limitList').addEventListener('click', e => {
     const b = e.target.closest('[data-ignore]'); if (!b) return;
     const cat = b.dataset.ignore, on = b.getAttribute('aria-pressed') !== 'true';

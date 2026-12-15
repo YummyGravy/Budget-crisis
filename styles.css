@@ -528,3 +528,20 @@ dialog.sheet input, dialog.sheet select, dialog.sheet textarea { max-width: 100%
 .limit-row.ignored .track i { background: color-mix(in srgb, var(--muted) 55%, transparent); }
 .limit-row.ignored .track b, .cat-row.has-limit.ignored .track b { background: color-mix(in srgb, var(--muted) 25%, transparent); }
 .cat-row.has-limit.ignored .track i { background: color-mix(in srgb, var(--muted) 55%, transparent); }
+
+/* Owed back: each card folds to name + total; tap to see closing date and the transfer button */
+details.owed > summary.o-top { list-style: none; cursor: pointer; -webkit-user-select: none; user-select: none; }
+details.owed > summary::-webkit-details-marker { display: none; }
+details.owed > summary .who::after { content: '›'; display: inline-block; margin-left: 2px; color: var(--muted); font-weight: 400; transition: transform .15s; }
+details.owed[open] > summary .who::after { transform: rotate(90deg); }
+details.owed:not([open]) { align-self: start; }
+.owed-grid { align-items: start; }
+
+/* Spending limits: each category is its own little card */
+.limit-list { gap: 8px; padding: 2px; }
+.limit-row { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; background: color-mix(in srgb, var(--ink) 4%, var(--card)); border-bottom: 1px solid var(--line); }
+.limit-row:last-child { border-bottom: 1px solid var(--line); }
+.limit-row .lr-name { font-size: 15.5px; font-weight: 700; }
+.limit-row.near { border-color: color-mix(in srgb, var(--warn) 55%, var(--line)); }
+.limit-row.over { border-color: color-mix(in srgb, var(--neg) 55%, var(--line)); }
+.limit-row:not(:has(.track)) { padding-top: 8px; padding-bottom: 8px; }
