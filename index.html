@@ -10,9 +10,9 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=36">
-  <link rel="stylesheet" href="themes.css?v=36">
-  <script src="themes.js?v=36"></script>
+  <link rel="stylesheet" href="styles.css?v=37">
+  <link rel="stylesheet" href="themes.css?v=37">
+  <script src="themes.js?v=37"></script>
 </head>
 <body data-view="home">
   <div id="wx" aria-hidden="true"></div>
@@ -38,7 +38,7 @@
           <label>Matt's closing day <input id="setMattDay" type="number" min="1" max="31" inputmode="numeric" placeholder="e.g. 22"></label>
           <label>Taylor's closing day <input id="setTaylorDay" type="number" min="1" max="31" inputmode="numeric" placeholder="e.g. 25"></label>
         </div>
-        <label>Joint income per cycle <input id="setIncome" inputmode="decimal" placeholder="$0.00" autocomplete="off"></label>
+        <label>Joint contribution per cycle <input id="setIncome" inputmode="decimal" placeholder="$0.00" autocomplete="off"></label>
         <label>Share it with (optional) <input id="shareEmail" type="email" placeholder="Taylor's Google email" autocomplete="off"></label>
         <button id="createBtn" class="btn primary">Start a new Budget Crisis file</button>
       </div>
@@ -145,7 +145,7 @@
         <details class="card section" data-sec="budget">
           <summary><h2>Budget cycle</h2></summary>
           <form id="settingsForm" class="form-grid">
-            <label>Joint income per cycle <input name="cycle_income" inputmode="decimal" required></label>
+            <label>Joint contribution per cycle <input name="cycle_income" inputmode="decimal" required></label>
             <label>Cycle starts on day <input name="cycle_start_day" type="number" min="1" max="28" required></label>
             <label>Remind this many days before a card closes <input name="reminder_days" type="number" min="0" max="28" required></label>
             <button class="btn primary" type="submit">Save</button>
@@ -396,10 +396,10 @@
 
   <div id="toast" class="toast" role="status" hidden></div>
 
-  <script src="config.js?v=36"></script>
+  <script src="config.js?v=37"></script>
   <script src="https://accounts.google.com/gsi/client" async></script>
-  <script src="themes-fx.js?v=36"></script>
-  <script src="qrcode.js?v=36" defer></script>
-  <script src="app.js?v=36"></script>
+  <script src="themes-fx.js?v=37"></script>
+  <script src="qrcode.js?v=37" defer></script>
+  <script src="app.js?v=37"></script>
 </body>
 </html>

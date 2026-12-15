@@ -545,3 +545,35 @@ details.owed:not([open]) { align-self: start; }
 .limit-row.near { border-color: color-mix(in srgb, var(--warn) 55%, var(--line)); }
 .limit-row.over { border-color: color-mix(in srgb, var(--neg) 55%, var(--line)); }
 .limit-row:not(:has(.track)) { padding-top: 8px; padding-bottom: 8px; }
+
+/* ---------- Alerts (top of Overview) ---------- */
+.alerts { list-style: none; margin: 0; padding: 0; border-radius: 12px; font-size: 13px; line-height: 1.35;
+  background: var(--warn-soft); border: 1px solid color-mix(in srgb, var(--warn) 40%, transparent); color: var(--ink); }
+.alerts.over { background: color-mix(in srgb, var(--neg) 12%, var(--card)); border-color: color-mix(in srgb, var(--neg) 40%, transparent); }
+.alerts ul { list-style: none; margin: 0; padding: 0 12px 8px; display: grid; gap: 4px; }
+.alerts.one { padding: 7px 12px; }
+.alerts .al { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.alerts .al span { min-width: 0; }
+.alerts i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--warn); display: inline-block; transform: translateY(-1px); }
+.alerts .al.over i, .alerts.over > summary i { background: var(--neg); }
+.alerts .al.due i { background: var(--accent); }
+.alerts > summary { list-style: none; cursor: pointer; display: flex; align-items: baseline; gap: 8px; padding: 7px 12px; font-weight: 600; min-width: 0; }
+.alerts > summary::-webkit-details-marker { display: none; }
+.alerts > summary .al-sum { flex: 1; min-width: 0; color: var(--muted); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.alerts > summary::after { content: '⌄'; color: var(--muted); transition: transform .15s; }
+.alerts[open] > summary::after { transform: rotate(180deg); }
+.alerts b { font-weight: 650; }
+
+/* ---------- Entries open like the owed cards ---------- */
+#list details.entry-d { border-bottom: 1px solid var(--line); }
+#list details.entry-d > summary.entry { list-style: none; cursor: pointer; border-bottom: 0; }
+#list details.entry-d > summary.entry::-webkit-details-marker { display: none; }
+#list details.entry-d[open] > summary.entry { background: var(--soft); }
+#list .entry .m .t { max-width: none; }
+#list .e-more { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; padding: 2px 4px 9px 21px; background: var(--soft); font-size: 12.5px; color: var(--muted); }
+#list .e-info { display: flex; flex-wrap: wrap; gap: 2px 10px; flex: 1 1 160px; min-width: 0; }
+#list .e-info span + span::before { content: '·'; margin-right: 10px; }
+#list .e-note { flex-basis: 100%; order: 2; color: var(--ink); font-size: 13px; overflow-wrap: anywhere; }
+#list .e-more .btn { flex: none; padding: 3px 12px; font-size: 12.5px; }
+#list .entry-d.upcoming > summary { opacity: .62; }
+#list .entry-d.upcoming .t { font-style: italic; }

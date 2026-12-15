@@ -30,7 +30,7 @@ const CATEGORY_RULES = [
   ['Fun', ['movie', 'concert', 'game', 'liquor', 'wine', 'brewery']],
 ];
 
-const APP_VERSION = '1.36'; // bump with each release (matches the ?v= number in index.html)
+const APP_VERSION = '1.37'; // bump with each release (matches the ?v= number in index.html)
 // ---------- Setup ----------
 const byName = (a, b) => String(a).localeCompare(String(b), undefined, { sensitivity: 'base' });
 const $ = (s, el = document) => el.querySelector(s);
@@ -44,7 +44,7 @@ const state = {
   transfers: [], recurring: [],
   catMemory: new Map(),      // description (lower) → last category
   descriptions: [],
-  filter: 'All', cat: 'All', search: '', showBills: false, editingPerson: null,
+  filter: 'All', cat: 'All', search: '', openEntries: new Set(), showBills: false, editingPerson: null,
   editing: null, editingRec: null, catTouched: false,
 };
 
@@ -733,7 +733,7 @@ async function createNewFile(btn) {
   const email = $('#shareEmail').value.trim();
   if (email && !/^\S+@\S+\.\S+$/.test(email)) return toast('That email doesn\'t look right.', true);
   const income = parseMoney($('#setIncome').value), mc = Number($('#setMattDay').value), tc = Number($('#setTaylorDay').value);
-  if (!Number.isFinite(income) || income < 0) return toast('Enter the joint income per cycle.', true);
+  if (!Number.isFinite(income) || income < 0) return toast('Enter the joint contribution per cycle.', true);
   if (!(mc >= 1 && mc <= 31) || !(tc >= 1 && tc <= 31)) return toast('Closing days must be 1–31.', true);
   const settings = { cycle_income: income, cycle_start_day: mc >= 28 ? 1 : mc + 1 };
   const starters = [{ name: 'Matt', email: '', closing_day: mc, color: PALETTE[0] }, { name: 'Taylor', email: '', closing_day: tc, color: PALETTE[1] }];
@@ -812,28 +812,42 @@ function renderCycleNav() {
 function owedFor(person) { return state.open.filter(p => p.payer === person); }
 function closingDay(person) { return personByName(person)?.closing_day || 28; }
 
+// Alerts at the top of Overview: one compact line each, worst first. With more than one,
+// they fold into a single bar ("3 alerts") that opens to show them all.
 function renderReminders() {
-  const today = todayISO(); const out = [];
+  const today = todayISO(); const items = [];
+  if (state.cycleStart === cycleStartFor(today)) {
+    const sts = Object.keys(limits()).map(c => limitStatus(c)).sort((a, b) => b.spent / b.limit - a.spent / a.limit);
+    for (const st of sts.filter(x => x.level === 'over'))
+      items.push({ lvl: 'over', html: `<b>${esc(st.cat)}:</b> ${pctOf(st.spent, st.limit)}% of ${usd0.format(st.limit)} · ${money(st.spent - st.limit)} over` });
+  }
   for (const person of names()) {
     const amt = sum(owedFor(person)); if (amt <= 0) continue;
     const close = nextClosing(closingDay(person), today); const days = daysBetween(today, close);
     if (days <= state.settings.reminder_days) {
-      const when = days === 0 ? 'today' : days === 1 ? 'tomorrow' : `by ${fmtDate(close)}`;
-      out.push(`<div class="reminder">Transfer ${money(amt)} to ${person} ${when}: ${person}'s card closes ${days === 0 ? 'today' : `in ${days} day${days === 1 ? '' : 's'}`}.</div>`);
+      const when = days === 0 ? 'today' : days === 1 ? 'tomorrow' : `by ${fmtDate(close)} (${days}d)`;
+      items.push({ lvl: 'due', html: `<b>${esc(person)}:</b> transfer ${money(amt)} ${when}` });
     }
   }
   if (state.cycleStart === cycleStartFor(today)) {
-    const sts = Object.keys(limits()).map(c => limitStatus(c));
-    for (const st of sts.filter(x => x.level === 'over'))
-      out.push(`<div class="reminder over">${esc(st.cat)} is ${money(st.spent - st.limit)} over its ${money(st.limit)} limit this cycle.</div>`);
-    for (const st of sts.filter(x => x.level === 'near'))
-      out.push(`<div class="reminder near">${esc(st.cat)} is at ${pctOf(st.spent, st.limit)}% of its ${money(st.limit)} limit (${money(st.left)} left).</div>`);
+    const sts = Object.keys(limits()).map(c => limitStatus(c)).filter(x => x.level === 'near').sort((a, b) => b.spent / b.limit - a.spent / a.limit);
+    for (const st of sts) items.push({ lvl: 'near', html: `<b>${esc(st.cat)}:</b> ${pctOf(st.spent, st.limit)}% of ${usd0.format(st.limit)} · ${money(st.left)} left` });
+  }
+  const line = it => `<li class="al ${it.lvl}"><i></i><span>${it.html}</span></li>`;
+  let html = '';
+  if (items.length === 1) html = `<ul class="alerts one">${line(items[0])}</ul>`;
+  else if (items.length > 1) {
+    const worst = items[0].lvl, open = store.get('bc_alerts_open') ? ' open' : '';
+    const counts = ['over', 'due', 'near'].map(l => [l, items.filter(i => i.lvl === l).length]).filter(([, n]) => n)
+      .map(([l, n]) => `${n} ${l === 'over' ? 'over' : l === 'due' ? 'transfer' + (n > 1 ? 's' : '') + ' due' : 'close'}`).join(' · ');
+    html = `<details class="alerts ${worst}" id="alertsBox"${open}><summary><i></i><span>${items.length} alerts</span><span class="al-sum">${counts}</span></summary><ul>${items.map(line).join('')}</ul></details>`;
   }
   if (!state.data.purchases.length && !state.data.recurring.length)
-    out.push(`<div class="reminder backup">No entries yet. Import your old sheet or a recurring-bills list?
-      <button class="btn small" data-import>Import CSV</button></div>`);
-  $('#reminders').innerHTML = out.join('');
-  $('#reminders').hidden = !out.length;
+    html += `<div class="reminder backup">No entries yet. Import your old sheet or a recurring-bills list?
+      <button class="btn small" data-import>Import CSV</button></div>`;
+  $('#reminders').innerHTML = html;
+  $('#reminders').hidden = !html;
+  $('#alertsBox')?.addEventListener('toggle', e => store.set('bc_alerts_open', e.target.open));
 }
 
 function renderOwed() {
@@ -879,7 +893,7 @@ function renderSummary() {
   $('#summary').innerHTML = `
     <div class="sum-grid">
       <div><div class="k">Spent</div><div class="v money">${usd0.format(spent)}</div></div>
-      <div><div class="k">Income</div><div class="v money">${usd0.format(income)}</div></div>
+      <div><div class="k">Contribution</div><div class="v money">${usd0.format(income)}</div></div>
       <div><div class="k">Left to save</div><div class="v money ${left < 0 ? 'neg' : ''}">${usd0.format(left)}</div></div>
     </div>
     <div class="bar">
@@ -1018,21 +1032,27 @@ function renderEntries() {
       day = p.purchase_date;
       html += `<div class="day"><span>${fmtDate(day, { weekday: 'short', month: 'short', day: 'numeric' })}</span><span class="money">${money(dayTotals.get(day))}</span></div>`;
     }
+    // Each entry is one line (dot · name · owed · amount); tap it to see category, who paid, notes and Edit.
+    const isOpen = state.openEntries.has(p.id);
     if (p.upcoming) {
-      html += `<button class="entry upcoming" data-rec="${p.id}">
+      html += `<details class="entry-d upcoming" data-eid="${p.id}"${isOpen ? ' open' : ''}><summary class="entry">
         ${dot(p.payer)}
-        <div class="m" title="${esc(p.payer)}"><span class="t">${esc(p.description)}</span><span class="s">${esc(p.category)} · bill</span></div>
-        <div class="r"><span class="money">${money(p.amount)}</span><span class="badge soon">upcoming</span></div>
-      </button>`;
+        <div class="m"><span class="t">${esc(p.description)}</span></div>
+        <div class="r"><span class="badge soon">upcoming</span><span class="money">${money(p.amount)}</span></div></summary>
+        <div class="e-more"><div class="e-info"><span>${esc(p.category)}</span><span>${esc(p.payer)}</span><span>recurring bill, due ${fmtDate(p.purchase_date)}</span></div>
+          <button type="button" class="btn small" data-rec="${p.id}">Edit bill</button></div>
+      </details>`;
       continue;
     }
     const owed = !p.settled && p.payer !== JOINT;
-    html += `<button class="entry" data-edit="${p.id}">
+    html += `<details class="entry-d" data-eid="${p.id}"${isOpen ? ' open' : ''}><summary class="entry">
       ${dot(p.payer)}
-      <div class="m" title="${esc(p.payer)}${p.notes ? ' · ' + esc(p.notes) : ''}"><span class="t">${esc(p.description)}</span><span class="s">${esc(p.category)}${p.notes ? ' · ' + esc(p.notes) : ''}</span></div>
-      <div class="r"><span class="money ${p.amount < 0 ? 'pos' : ''}">${p.amount < 0 ? '−' + money(-p.amount) : money(p.amount)}</span>
-        ${owed ? '<span class="badge">owed</span>' : p.recurring_id ? '<span class="badge auto">auto</span>' : ''}</div>
-    </button>`;
+      <div class="m"><span class="t">${esc(p.description)}</span></div>
+      <div class="r">${owed ? '<span class="badge">owed</span>' : p.recurring_id ? '<span class="badge auto">auto</span>' : ''}<span class="money ${p.amount < 0 ? 'pos' : ''}">${p.amount < 0 ? '−' + money(-p.amount) : money(p.amount)}</span></div></summary>
+      <div class="e-more"><div class="e-info"><span>${esc(p.category)}</span><span>${esc(p.payer)} paid</span>${p.settled ? '<span>paid back</span>' : ''}</div>
+        ${p.notes ? `<div class="e-note">${esc(p.notes)}</div>` : ''}
+        <button type="button" class="btn small" data-edit="${p.id}">Edit</button></div>
+    </details>`;
   }
   $('#list').innerHTML = html;
 }
@@ -1536,6 +1556,10 @@ function wireUI() {
   $('#owed').addEventListener('toggle', e => {
     const d = e.target; if (!d.matches?.('details[data-owed]')) return;
     const o = store.get('bc_owed_open') || {}; o[d.dataset.owed] = d.open; store.set('bc_owed_open', o);
+  }, true);
+  $('#list').addEventListener('toggle', e => {
+    const d = e.target; if (!d.matches?.('details[data-eid]')) return;
+    if (d.open) state.openEntries.add(d.dataset.eid); else state.openEntries.delete(d.dataset.eid);
   }, true);
   $('#limitList').addEventListener('click', e => {
     const b = e.target.closest('[data-ignore]'); if (!b) return;
