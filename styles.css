@@ -471,7 +471,21 @@ dialog.sheet input, dialog.sheet select, dialog.sheet textarea { max-width: 100%
 .tabs-bottom { container-type: inline-size; }
 @container (max-width: 330px) { .tabs-bottom button { font-size: 10px; letter-spacing: -.2px; } }
 
-/* Tiny top bar (small phone + big text): drop the logo so the dates fit */
-.topbar { container-type: inline-size; }
-@container (max-width: 290px) { .topbar .brand { display: none; } .topbar .cycle-nav { margin-left: -8px; } }
-@container (max-width: 236px) { .topbar #refresh { display: none; } }
+
+/* Phones (one column): refresh on the left, dates centred, settings on the right; no logo */
+@media (max-width: 719px) {
+  .topbar { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 4px; padding-left: 6px; padding-right: 6px; }
+  .topbar .brand { display: none; }
+  .topbar .top-actions { display: contents; }
+  .topbar .tabs-top { display: none; }
+  .topbar #refresh { grid-column: 1; grid-row: 1; justify-self: start; }
+  .topbar .cycle-nav { grid-column: 2; grid-row: 1; justify-self: center; margin: 0; max-width: 100%; }
+  .topbar .gear { grid-column: 3; grid-row: 1; justify-self: end; }
+}
+
+/* Owed back cards: when the name and amount don't fit side by side, the amount drops under the name */
+.owed-grid > * { min-width: 0; }
+.owed .o-top { flex-wrap: wrap; row-gap: 0; }
+.owed .who { overflow: visible; white-space: nowrap; }
+.owed .amt { margin-left: auto; }
+.owed .btn { max-width: 100%; white-space: normal; }
