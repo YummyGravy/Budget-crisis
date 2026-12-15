@@ -520,3 +520,11 @@ dialog.sheet input, dialog.sheet select, dialog.sheet textarea { max-width: 100%
 .cat-limit-bar.over { background: color-mix(in srgb, var(--neg) 14%, var(--card)); color: var(--neg); font-weight: 600; }
 .cat-row.has-limit .money { display: flex; flex-wrap: wrap; justify-content: flex-end; column-gap: 3px; min-width: 0; text-align: right; }
 .cat-row.has-limit .money small { white-space: nowrap; }
+
+.lr-bottom { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.lr-bottom .lr-note { min-width: 0; flex: 1 1 140px; }
+.lr-ignore { flex: none; padding: 3px 10px; font-size: 12px; }
+.lr-ignore.on { background: var(--soft); color: var(--muted); }
+.limit-row.ignored .track i { background: color-mix(in srgb, var(--muted) 55%, transparent); }
+.limit-row.ignored .track b, .cat-row.has-limit.ignored .track b { background: color-mix(in srgb, var(--muted) 25%, transparent); }
+.cat-row.has-limit.ignored .track i { background: color-mix(in srgb, var(--muted) 55%, transparent); }
