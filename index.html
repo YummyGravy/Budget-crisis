@@ -10,9 +10,9 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=37">
-  <link rel="stylesheet" href="themes.css?v=37">
-  <script src="themes.js?v=37"></script>
+  <link rel="stylesheet" href="styles.css?v=38">
+  <link rel="stylesheet" href="themes.css?v=38">
+  <script src="themes.js?v=38"></script>
 </head>
 <body data-view="home">
   <div id="wx" aria-hidden="true"></div>
@@ -149,6 +149,17 @@
             <label>Cycle starts on day <input name="cycle_start_day" type="number" min="1" max="28" required></label>
             <label>Remind this many days before a card closes <input name="reminder_days" type="number" min="0" max="28" required></label>
             <button class="btn primary" type="submit">Save</button>
+          </form>
+        </details>
+        <details class="card section" data-sec="contrib">
+          <summary><h2>Contributions</h2><span id="contribCount" class="muted small"></span></summary>
+          <p class="muted small">Extra money put into the joint account this cycle (a bonus, a refund, a gift). It adds to the usual amount from Budget cycle.</p>
+          <div id="contribList" class="contrib-list"></div>
+          <form id="contribForm" class="contrib-form">
+            <label>Amount <input id="cAmount" inputmode="decimal" placeholder="$0.00" autocomplete="off"></label>
+            <label>Date <input id="cDate" type="date"></label>
+            <label class="wide">Note <input id="cNote" maxlength="80" placeholder="e.g. Bonus, tax refund" autocomplete="off"></label>
+            <button class="btn primary" type="submit">Add contribution</button>
           </form>
         </details>
         <details class="card section" data-sec="recurring" open>
@@ -292,8 +303,14 @@
         <div class="amount-wrap"><span>$</span><input id="fAmount" inputmode="decimal" autocomplete="off" placeholder="0.00" required></div>
       </label>
       <label class="check"><input id="fRefund" type="checkbox"> Refund / return</label>
-      <label>What <input id="fDesc" list="descList" autocomplete="off" required placeholder="Store or item"></label>
-      <datalist id="descList"></datalist>
+      <div class="desc-wrap">
+        <label for="fDesc">What</label>
+        <div class="desc-field">
+          <input id="fDesc" autocomplete="off" required placeholder="Store or item" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="descSuggest">
+          <button type="button" id="descToggle" class="desc-toggle" tabindex="-1" aria-label="Show names you've used">⌄</button>
+          <div id="descSuggest" class="desc-suggest" role="listbox" hidden></div>
+        </div>
+      </div>
       <fieldset class="seg" id="fPayer">
         <legend>Who paid</legend><div class="seg-opts" id="fPayerOpts"></div></fieldset>
       <div class="two">
@@ -396,10 +413,10 @@
 
   <div id="toast" class="toast" role="status" hidden></div>
 
-  <script src="config.js?v=37"></script>
+  <script src="config.js?v=38"></script>
   <script src="https://accounts.google.com/gsi/client" async></script>
-  <script src="themes-fx.js?v=37"></script>
-  <script src="qrcode.js?v=37" defer></script>
-  <script src="app.js?v=37"></script>
+  <script src="themes-fx.js?v=38"></script>
+  <script src="qrcode.js?v=38" defer></script>
+  <script src="app.js?v=38"></script>
 </body>
 </html>

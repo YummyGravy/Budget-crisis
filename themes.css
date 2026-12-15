@@ -458,3 +458,4 @@ html.themed .money { font-variant-numeric: normal; }
 
 html.themed .tabs-bottom .add-tab i, html.themed .add-inline { background: var(--accent) !important; color: var(--on-accent) !important; }
 html.themed:not(#_) .reminder.over { background-color: color-mix(in srgb, var(--neg) 16%, var(--surface)) !important; color: var(--neg) !important; border-color: color-mix(in srgb, var(--neg) 45%, transparent) !important; }
+html.themed:not(#_) .desc-suggest { background-color: var(--surface); }

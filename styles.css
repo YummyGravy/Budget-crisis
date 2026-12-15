@@ -577,3 +577,28 @@ details.owed:not([open]) { align-self: start; }
 #list .e-more .btn { flex: none; padding: 3px 12px; font-size: 12.5px; }
 #list .entry-d.upcoming > summary { opacity: .62; }
 #list .entry-d.upcoming .t { font-style: italic; }
+
+/* Extra contributions */
+.contrib-list { display: grid; margin: 6px 0 10px; }
+.contrib-row { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); min-width: 0; }
+.contrib-row .grow { min-width: 0; overflow-wrap: anywhere; }
+.contrib-row.base .money { color: var(--muted); }
+.contrib-row.total { border-bottom: 0; font-weight: 700; }
+.contrib-row .icon-btn.small { width: 28px; height: 28px; font-size: 13px; flex: none; }
+.contrib-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px 10px; align-items: end; }
+.contrib-form .wide { grid-column: 1 / -1; }
+.contrib-form .btn { grid-column: 1 / -1; }
+.sum-grid .x { margin-top: 1px; }
+
+/* "What" field with our own suggestion list (most-used names first) */
+.desc-wrap { display: grid; gap: 6px; }
+.desc-wrap > label { margin: 0; }
+.desc-field { position: relative; }
+.desc-field input { width: 100%; padding-right: 40px; }
+.desc-toggle { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 34px; height: 34px; border: 0; background: transparent; color: var(--muted); font-size: 18px; line-height: 1; cursor: pointer; border-radius: 8px; }
+.desc-suggest { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 20; max-height: 260px; overflow-y: auto; background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.18); padding: 4px; }
+.sg-head { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); padding: 6px 10px 2px; }
+.sg-item { display: flex; width: 100%; align-items: baseline; justify-content: space-between; gap: 10px; border: 0; background: transparent; color: var(--ink); font: inherit; text-align: left; padding: 9px 10px; border-radius: 8px; cursor: pointer; min-width: 0; }
+.sg-item > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sg-item > span:last-child { flex: none; }
+.sg-item:hover, .sg-item:focus-visible { background: var(--soft); }

@@ -30,7 +30,7 @@ const CATEGORY_RULES = [
   ['Fun', ['movie', 'concert', 'game', 'liquor', 'wine', 'brewery']],
 ];
 
-const APP_VERSION = '1.37'; // bump with each release (matches the ?v= number in index.html)
+const APP_VERSION = '1.38'; // bump with each release (matches the ?v= number in index.html)
 // ---------- Setup ----------
 const byName = (a, b) => String(a).localeCompare(String(b), undefined, { sensitivity: 'base' });
 const $ = (s, el = document) => el.querySelector(s);
@@ -150,6 +150,34 @@ function tidyDesc(desc) {
   if (t !== t.toLowerCase()) return t; // they chose their own capitals: leave it
   return t.split(' ').map((w, i) => (i > 0 && SMALL.has(w) ? w : w.charAt(0).toUpperCase() + w.slice(1))).join(' ');
 }
+// ---------- Name suggestions under "What" ----------
+function suggestNames(q) {
+  const list = state.nameSuggest || [];
+  const n = q.trim().toLowerCase();
+  if (!n) return list.slice(0, 8);
+  const key = x => x.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const kq = key(n);
+  const starts = list.filter(s => s.name.toLowerCase().startsWith(n) || key(s.name).startsWith(kq));
+  const words = list.filter(s => !starts.includes(s) && s.name.toLowerCase().split(/\s+/).some(w => w.startsWith(n)));
+  const has = list.filter(s => !starts.includes(s) && !words.includes(s) && kq.length > 1 && key(s.name).includes(kq));
+  return [...starts, ...words, ...has].filter(s => s.name.toLowerCase() !== n).slice(0, 8);
+}
+function showSuggest() {
+  const box = $('#descSuggest'), inp = $('#fDesc');
+  const items = suggestNames(inp.value);
+  if (!items.length || state.suggestOff) { box.hidden = true; inp.setAttribute('aria-expanded', 'false'); return; }
+  box.innerHTML = (inp.value.trim() ? '' : '<div class="sg-head">Used most</div>') + items.map((s, i) =>
+    `<button type="button" class="sg-item" role="option" data-sg="${i}"><span>${esc(s.name)}</span><span class="muted small">${esc(s.cat)}</span></button>`).join('');
+  box._items = items; box.hidden = false; inp.setAttribute('aria-expanded', 'true');
+}
+function hideSuggest() { $('#descSuggest').hidden = true; $('#fDesc').setAttribute('aria-expanded', 'false'); }
+function pickSuggest(s) {
+  const inp = $('#fDesc'); inp.value = s.name; hideSuggest();
+  inp.dispatchEvent(new Event('input')); // runs the category guess
+  if (!state.catTouched) { fillCats($('#fCat'), s.cat); $('#fCatAuto').hidden = false; updateLimitHint(); }
+  $('#fAmount').value ? $('#fNotes')?.focus() : $('#fAmount').focus();
+}
+
 function confirmBox(title, text, okLabel = 'OK') {
   const d = $('#confirmDialog');
   $('#confirmTitle').textContent = title; $('#confirmText').textContent = text; $('#confirmYes').textContent = okLabel;
@@ -312,6 +340,7 @@ function normalize(d) {
   d.purchases = Array.isArray(d.purchases) ? d.purchases : [];
   d.transfers = Array.isArray(d.transfers) ? d.transfers : [];
   d.recurring = Array.isArray(d.recurring) ? d.recurring : [];
+  d.contributions = Array.isArray(d.contributions) ? d.contributions : []; // extra money put into joint, on top of the usual amount
   return d;
 }
 function newFileData(settings, starters) { return normalize({ settings, people: starters }); }
@@ -378,6 +407,13 @@ const ops = {
     if (r.id) Object.assign(findIn(d.recurring, r.id, 'That bill'), row);
     else d.recurring.push({ id: newId(), ...row, start_date: r.start_date || todayISO() });
   },
+  addContribution(d, row, by) {
+    const amount = round2(Number(row.amount));
+    if (!(amount > 0)) throw new Error('Enter an amount above $0.');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(row.date || '')) throw new Error('Pick a date.');
+    d.contributions.push({ id: newId(), date: row.date, amount, note: String(row.note || '').trim().slice(0, 80) || null, created_by: by, created_at: nowIso() });
+  },
+  deleteContribution(d, id) { findIn(d.contributions, id, 'That contribution'); d.contributions = d.contributions.filter(c => c.id !== id); },
   deleteRecurring(d, id) { findIn(d.recurring, id, 'That bill'); d.recurring = d.recurring.filter(r => r.id !== id); },
   saveSettings(d, s) { Object.assign(d.settings, s); },
   claimPerson(d, name, email) {
@@ -508,9 +544,21 @@ function derive() {
   const byDateDesc = (a, b) => (a.purchase_date < b.purchase_date ? 1 : a.purchase_date > b.purchase_date ? -1 : (a.created_at < b.created_at ? 1 : -1));
   state.purchases = d.purchases.filter(p => p.purchase_date >= cs && p.purchase_date <= ce).sort(byDateDesc);
   state.open = d.purchases.filter(p => p.payer !== 'Joint' && !p.settled).sort((a, b) => (a.purchase_date < b.purchase_date ? -1 : 1));
+  state.extras = d.contributions.filter(c => c.date >= cs && c.date <= ce).sort((a, b) => (a.date < b.date ? 1 : -1));
   state.transfers = [...d.transfers].sort((a, b) => (a.created_at < b.created_at ? 1 : -1)).slice(0, 30);
   state.recurring = [...d.recurring].sort((a, b) => a.day_of_month - b.day_of_month || a.description.localeCompare(b.description));
   state.catMemory = new Map(); state.descriptions = [];
+  // Names you've used, most-used first (recent ones count a bit more), for the suggestions under "What".
+  const freq = new Map(), now = Date.now();
+  for (const p of d.purchases) {
+    if (p.created_by === 'auto') continue;
+    const k = p.description.trim().toLowerCase(); if (!k) continue;
+    const age = (now - Date.parse(p.purchase_date)) / 864e5, w = age < 45 ? 2 : age < 120 ? 1.3 : 1;
+    const f = freq.get(k) || { name: p.description.trim(), cat: p.category, n: 0, last: '' };
+    f.n += w; if (p.purchase_date >= f.last) { f.last = p.purchase_date; f.name = p.description.trim(); f.cat = p.category; }
+    freq.set(k, f);
+  }
+  state.nameSuggest = [...freq.values()].sort((a, b) => b.n - a.n || (a.last < b.last ? 1 : -1));
   state.catHistory = [...d.purchases].filter(p => p.created_by !== 'auto').sort((a, b) => (a.created_at < b.created_at ? 1 : -1)).slice(0, 600)
     .map(p => { const n = normDesc(p.description); return { n, w: n.split(' ').filter(w => w.length > 2 && !STOP.has(w)), cat: p.category }; });
   for (const p of [...d.purchases].sort((a, b) => (a.created_at < b.created_at ? 1 : -1))) {
@@ -783,8 +831,7 @@ function signOutDevice() {
 function render() {
   if (!state.data) return;
   renderCycleNav(); renderReminders(); renderOwed(); renderSummary(); renderBiggest(); renderCats();
-  renderEntries(); renderTransfers(); renderRecurring(); renderSettings();
-  $('#descList').innerHTML = state.descriptions.slice(0, 300).map(d => `<option value="${esc(d)}">`).join('');
+  renderEntries(); renderTransfers(); renderRecurring(); renderSettings(); renderContributions();
 }
 
 // Small screens / big text: switch the dates to a short form (11/23–12/22) instead of cutting them off.
@@ -881,8 +928,10 @@ function upcomingRecurring() {
     .filter(r => r.due > today && r.due >= r.start_date);
 }
 
+function cycleContribution() { return round2(Number(state.settings.cycle_income) + sum(state.extras)); }
 function renderSummary() {
-  const income = Number(state.settings.cycle_income);
+  const extra = round2(sum(state.extras));
+  const income = cycleContribution();
   const spent = sum(state.purchases);
   const up = upcomingRecurring(); const upAmt = sum(up);
   const left = round2(income - spent);
@@ -893,7 +942,7 @@ function renderSummary() {
   $('#summary').innerHTML = `
     <div class="sum-grid">
       <div><div class="k">Spent</div><div class="v money">${usd0.format(spent)}</div></div>
-      <div><div class="k">Contribution</div><div class="v money">${usd0.format(income)}</div></div>
+      <div><div class="k">Contribution</div><div class="v money">${usd0.format(income)}</div>${extra ? `<div class="x muted small">incl. ${usd0.format(extra)} extra</div>` : ''}</div>
       <div><div class="k">Left to save</div><div class="v money ${left < 0 ? 'neg' : ''}">${usd0.format(left)}</div></div>
     </div>
     <div class="bar">
@@ -912,6 +961,20 @@ function renderBiggest() {
       <div class="money">${money(p.amount)}</div>
       <div class="pct">${total ? ((p.amount / total) * 100).toFixed(1) : 0}%</div></li>`).join('')
     : '<li class="empty">Nothing yet this cycle.</li>';
+}
+
+// ---------- Extra contributions (Manage) ----------
+function renderContributions() {
+  const base = Number(state.settings.cycle_income) || 0, extra = round2(sum(state.extras));
+  const current = state.cycleStart === cycleStartFor(todayISO());
+  $('#contribCount').textContent = usd0.format(base + extra) + (current ? ' this cycle' : ` · ${fmtDate(state.cycleStart)} cycle`);
+  $('#contribList').innerHTML = `<div class="contrib-row base"><span class="grow">Usual contribution <span class="muted small">(Budget cycle)</span></span><span class="money">${money(base)}</span></div>`
+    + state.extras.map(c => `<div class="contrib-row"><span class="grow">${esc(c.note || 'Extra contribution')}<span class="muted small"> · ${fmtDate(c.date)}${c.created_by ? ' · ' + esc(c.created_by) : ''}</span></span>
+        <span class="money">+${money(c.amount)}</span><button type="button" class="icon-btn small" data-delcontrib="${c.id}" aria-label="Remove ${esc(c.note || 'contribution')}">✕</button></div>`).join('')
+    + (state.extras.length ? `<div class="contrib-row total"><span class="grow">Total</span><span class="money">${money(base + extra)}</span></div>` : '');
+  const d = $('#cDate');
+  if (!d.dataset.touched) d.value = current ? todayISO() : state.cycleStart;
+  d.min = state.cycleStart; d.max = cycleEnd(state.cycleStart);
 }
 
 // ---------- Category limits ----------
@@ -1551,6 +1614,21 @@ function wireUI() {
   $('#themeAnim').addEventListener('change', e => { window.setThemeAnim(e.target.checked); renderThemes(); });
   $('#themePlain').addEventListener('change', e => { window.setThemePlain(e.target.checked); renderThemes(); });
   $('#catEditForm').addEventListener('submit', saveCatDialog);
+  $('#cDate').addEventListener('input', e => (e.target.dataset.touched = '1'));
+  $('#contribForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const amount = parseMoney($('#cAmount').value), date = $('#cDate').value, note = $('#cNote').value;
+    if (!(amount > 0)) return toast('Enter an amount above $0.', true);
+    if (act('addContribution', { amount, date, note }, state.me)) {
+      toast(`Added ${money(amount)} to this cycle`);
+      $('#cAmount').value = ''; $('#cNote').value = ''; delete $('#cDate').dataset.touched;
+    }
+  });
+  $('#contribList').addEventListener('click', async e => {
+    const b = e.target.closest('[data-delcontrib]'); if (!b) return;
+    const c = state.extras.find(x => x.id === b.dataset.delcontrib); if (!c) return;
+    if (await confirmBox('Remove this contribution?', `${money(c.amount)}${c.note ? ' · ' + c.note : ''} on ${fmtDate(c.date)}.`, 'Remove')) act('deleteContribution', c.id);
+  });
   $('#limitList').addEventListener('change', e => { const i = e.target.closest('[data-limit]'); if (i) saveLimitInput(i); });
   // Owed back: each person's card opens and closes on its own; remembered on this phone.
   $('#owed').addEventListener('toggle', e => {
@@ -1636,7 +1714,13 @@ function wireUI() {
     fillCats($('#fCat'), g || 'Misc'); $('#fCatAuto').hidden = !g; updateLimitHint();
   });
   $('#fCat').addEventListener('change', () => { state.catTouched = true; $('#fCatAuto').hidden = true; });
-  $('#fDesc').addEventListener('blur', () => { const el = $('#fDesc'), t = tidyDesc(el.value); if (t !== el.value) el.value = t; });
+  $('#fDesc').addEventListener('blur', () => { const el = $('#fDesc'), t = tidyDesc(el.value); if (t !== el.value) el.value = t; setTimeout(hideSuggest, 150); });
+  $('#fDesc').addEventListener('focus', showSuggest);
+  $('#fDesc').addEventListener('input', showSuggest);
+  $('#fDesc').addEventListener('keydown', e => { if (e.key === 'Escape') hideSuggest(); });
+  $('#descSuggest').addEventListener('pointerdown', e => e.preventDefault()); // keep the keyboard up while tapping a suggestion
+  $('#descSuggest').addEventListener('click', e => { const b = e.target.closest('[data-sg]'); if (b) pickSuggest($('#descSuggest')._items[+b.dataset.sg]); });
+  $('#descToggle').addEventListener('click', () => { const box = $('#descSuggest'); if (box.hidden) { $('#fDesc').focus(); showSuggest(); } else hideSuggest(); });
 
   $('#addRecurring').addEventListener('click', () => openRec());
   $('#recForm').addEventListener('submit', saveRec);
