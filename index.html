@@ -10,9 +10,9 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=29">
-  <link rel="stylesheet" href="themes.css?v=29">
-  <script src="themes.js?v=29"></script>
+  <link rel="stylesheet" href="styles.css?v=31">
+  <link rel="stylesheet" href="themes.css?v=31">
+  <script src="themes.js?v=31"></script>
 </head>
 <body data-view="home">
   <div id="wx" aria-hidden="true"></div>
@@ -340,6 +340,10 @@
       </div>
       <label>Name <input id="catName" required maxlength="30" autocomplete="off"></label>
       <p id="catUse" class="note"></p>
+      <div class="cat-move">
+        <label>Replace with another category <select id="catMoveTo"></select></label>
+        <button type="button" id="catMoveBtn" class="btn" disabled>Replace</button>
+      </div>
       <div class="sheet-actions">
         <button type="button" id="catRemove" class="btn danger">Remove</button>
         <span class="grow"></span>
@@ -385,10 +389,10 @@
 
   <div id="toast" class="toast" role="status" hidden></div>
 
-  <script src="config.js?v=29"></script>
+  <script src="config.js?v=31"></script>
   <script src="https://accounts.google.com/gsi/client" async></script>
-  <script src="themes-fx.js?v=29"></script>
-  <script src="qrcode.js?v=29" defer></script>
-  <script src="app.js?v=29"></script>
+  <script src="themes-fx.js?v=31"></script>
+  <script src="qrcode.js?v=31" defer></script>
+  <script src="app.js?v=31"></script>
 </body>
 </html>

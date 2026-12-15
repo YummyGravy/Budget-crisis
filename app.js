@@ -30,7 +30,7 @@ const CATEGORY_RULES = [
   ['Fun', ['movie', 'concert', 'game', 'liquor', 'wine', 'brewery']],
 ];
 
-const APP_VERSION = '1.29'; // bump with each release (matches the ?v= number in index.html)
+const APP_VERSION = '1.31'; // bump with each release (matches the ?v= number in index.html)
 // ---------- Setup ----------
 const byName = (a, b) => String(a).localeCompare(String(b), undefined, { sensitivity: 'base' });
 const $ = (s, el = document) => el.querySelector(s);
@@ -769,12 +769,23 @@ function render() {
   $('#descList').innerHTML = state.descriptions.slice(0, 300).map(d => `<option value="${esc(d)}">`).join('');
 }
 
+// Small screens / big text: switch the dates to a short form (11/23–12/22) instead of cutting them off.
+function fitCycleLabel() {
+  const btn = $('#cycleLabel'); if (!btn?.dataset.full) return;
+  btn.textContent = btn.dataset.full;
+  if (btn.scrollWidth > btn.clientWidth + 1) btn.textContent = btn.dataset.short;
+}
+if (window.ResizeObserver) new ResizeObserver(() => fitCycleLabel()).observe(document.querySelector('.topbar') || document.body);
+window.addEventListener('resize', () => fitCycleLabel());
 function renderCycleNav() {
   const cs = state.cycleStart, ce = cycleEnd(cs);
   const current = cs === cycleStartFor(todayISO());
   const thisYear = parts(cs)[0] === parts(ce)[0] && parts(ce)[0] === new Date().getFullYear();
   const label = `${fmtDate(cs)} – ${fmtDate(ce, thisYear ? undefined : { month: 'short', day: 'numeric', year: 'numeric' })}`;
   const btn = $('#cycleLabel'); btn.textContent = label; btn.classList.toggle('past', !current);
+  btn.dataset.full = label;
+  btn.dataset.short = `${fmtDate(cs, { month: 'numeric', day: 'numeric' })}–${fmtDate(ce, { month: 'numeric', day: 'numeric' })}`;
+  fitCycleLabel();
   btn.title = current ? 'Current cycle' : 'Tap to jump to the current cycle';
   $('#cycleRange').textContent = current ? `${daysBetween(todayISO(), ce)} days left` : label;
   $('#cycleTitle').textContent = current ? 'This cycle' : (ce < todayISO() ? 'Past cycle' : 'Next cycle');
@@ -904,7 +915,7 @@ function renderEntries() {
     if (p.upcoming) {
       html += `<button class="entry upcoming" data-rec="${p.id}">
         ${dot(p.payer)}
-        <div><div class="t">${esc(p.description)}</div><div class="s">${esc(p.category)} · ${esc(p.payer)} · recurring bill</div></div>
+        <div class="m" title="${esc(p.payer)}"><span class="t">${esc(p.description)}</span><span class="s">${esc(p.category)} · bill</span></div>
         <div class="r"><span class="money">${money(p.amount)}</span><span class="badge soon">upcoming</span></div>
       </button>`;
       continue;
@@ -912,8 +923,7 @@ function renderEntries() {
     const owed = !p.settled && p.payer !== JOINT;
     html += `<button class="entry" data-edit="${p.id}">
       ${dot(p.payer)}
-      <div><div class="t">${esc(p.description)}</div>
-        <div class="s">${esc(p.category)} · ${esc(p.payer)}${p.notes ? ' · ' + esc(p.notes) : ''}</div></div>
+      <div class="m" title="${esc(p.payer)}${p.notes ? ' · ' + esc(p.notes) : ''}"><span class="t">${esc(p.description)}</span><span class="s">${esc(p.category)}${p.notes ? ' · ' + esc(p.notes) : ''}</span></div>
       <div class="r"><span class="money ${p.amount < 0 ? 'pos' : ''}">${p.amount < 0 ? '−' + money(-p.amount) : money(p.amount)}</span>
         ${owed ? '<span class="badge">owed</span>' : p.recurring_id ? '<span class="badge auto">auto</span>' : ''}</div>
     </button>`;
@@ -1262,6 +1272,9 @@ function openCatDialog(name) {
   $('#catOld').textContent = name;
   $('#catUse').textContent = n || b ? `Used by ${n} entr${n === 1 ? 'y' : 'ies'}${b ? ` and ${b} recurring bill${b === 1 ? '' : 's'}` : ''}. Renaming updates all of them.` : 'Not used by any entries yet.';
   $('#catName').value = name;
+  const others = state.settings.categories.filter(c => c !== name).sort(byName);
+  $('#catMoveTo').innerHTML = '<option value="">Choose…</option>' + others.map(c => `<option>${esc(c)}</option>`).join('');
+  $('#catMoveBtn').disabled = true;
   $('#catDialog').showModal();
   setTimeout(() => { const i = $('#catName'); i.focus(); i.select(); }, 50);
 }
@@ -1365,6 +1378,7 @@ function applyTextSize(z, auto = false) {
   $$('[data-fs="0"]').forEach(b => (b.disabled = auto));
   $$('[data-fs="-1"]').forEach(b => (b.disabled = z === TEXT_SIZES[0]));
   $$('[data-fs="1"]').forEach(b => (b.disabled = z === TEXT_SIZES.at(-1)));
+  fitCycleLabel();
 }
 function stepTextSize(dir) {
   const by = themeSizes();
@@ -1411,6 +1425,17 @@ function wireUI() {
   $('#themeAnim').addEventListener('change', e => { window.setThemeAnim(e.target.checked); renderThemes(); });
   $('#themePlain').addEventListener('change', e => { window.setThemePlain(e.target.checked); renderThemes(); });
   $('#catEditForm').addEventListener('submit', saveCatDialog);
+  $('#catMoveTo').addEventListener('change', e => { $('#catMoveBtn').disabled = !e.target.value; });
+  // Swap one category for another everywhere: every entry and bill moves over, the old one is removed.
+  $('#catMoveBtn').addEventListener('click', async () => {
+    const old = state.editingCat, to = $('#catMoveTo').value; if (!old || !to) return;
+    const n = state.data.purchases.filter(p => p.category === old).length, b = state.data.recurring.filter(r => r.category === old).length;
+    const what = [n && `${n} entr${n === 1 ? 'y' : 'ies'}`, b && `${b} recurring bill${b === 1 ? '' : 's'}`].filter(Boolean).join(' and ') || 'Nothing';
+    if (!(await confirmBox(`Replace ${old} with ${to}?`, `${what} will move to ${to}, and ${old} will be removed. This changes past entries too.`, 'Replace'))) return;
+    if (!act('renameCategory', old, to)) return;
+    if (state.cat === old) { state.cat = to; renderEntries(); }
+    $('#catDialog').close(); toast(`${old} replaced with ${to}`);
+  });
   $('#catRemove').addEventListener('click', () => {
     const c = state.editingCat;
     confirmBox(`Remove "${c}"?`, "Entries already in this category keep it; it just won't be offered for new ones.", 'Remove')

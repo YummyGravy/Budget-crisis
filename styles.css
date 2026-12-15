@@ -175,7 +175,7 @@ body[data-view="manage"] #manage, body[data-view="settings"] #settings { display
 /* ---------- Dialogs ---------- */
 dialog.sheet {
   border: 0; padding: 0; background: var(--card); color: var(--ink);
-  width: min(520px, 100vw); max-height: 92dvh; border-radius: 18px;
+  width: min(520px, calc(100vw / var(--z, 1) - 24px)); max-height: calc(92dvh / var(--z, 1)); border-radius: 18px;
   box-shadow: 0 10px 40px rgba(0,0,0,.25);
 }
 dialog.sheet::backdrop { background: rgba(0,0,0,.35); }
@@ -201,7 +201,7 @@ dialog.sheet form { display: grid; gap: 12px; padding: 18px; }
 
 /* phone: forms as bottom sheets */
 @media (max-width: 599px) {
-  dialog.sheet:not(.small-sheet) { margin: auto 0 0; width: 100vw; max-width: 100vw; border-radius: 20px 20px 0 0; }
+  dialog.sheet:not(.small-sheet) { margin: auto 0 0; width: calc(100vw / var(--z, 1)); max-width: calc(100vw / var(--z, 1)); border-radius: 20px 20px 0 0; }
   dialog.sheet:not(.small-sheet) form { padding-bottom: calc(18px + var(--safe-b)); }
 }
 
@@ -366,10 +366,12 @@ body[data-view="manage"] .overview, body[data-view="settings"] .overview { displ
 .search-btn { width: 34px; height: 34px; padding: 0; }
 .filters #search { margin-top: 6px; padding-top: 7px; padding-bottom: 7px; }
 #list .day { padding: 8px 2px 2px; font-size: 11.5px; }
-#list .entry { padding: 6px 2px; gap: 8px; line-height: 1.2; }
-#list .entry > div:nth-child(2) { min-width: 0; }
-#list .entry .t, #list .entry .s { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#list .entry .s { font-size: 12px; margin-top: 1px; }
+/* One line per entry: dot · name · category (fades out first) · amount. The dot colour shows who paid. */
+#list .entry { padding: 7px 2px; gap: 8px; line-height: 1.25; }
+#list .entry .m { min-width: 0; display: flex; align-items: baseline; gap: 8px; }
+#list .entry .t, #list .entry .s { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+#list .entry .t { flex: 0 1 auto; max-width: 78%; }
+#list .entry .s { flex: 1 1 0; font-size: 12px; margin: 0; }
 #list .entry .r { grid-auto-flow: column; align-items: center; gap: 6px; }
 #list .entry .r .badge { order: -1; padding-top: 1px; padding-bottom: 1px; }
 
@@ -435,3 +437,50 @@ details.section:not(.entries-card)[open]::details-content { height: auto; }
   .col-resizer:hover i, .col-resizer:focus-visible i, .col-resizer.dragging i { background: var(--accent); height: 84px; }
   body.resizing, body.resizing * { cursor: col-resize !important; user-select: none !important; }
 }
+
+.cat-move { display: flex; align-items: end; gap: 8px; margin: 4px 0 12px; }
+.cat-move label { flex: 1; min-width: 0; }
+.cat-move select { width: 100%; }
+.cat-move .btn { flex: none; }
+
+/* Never let a card or row grow wider than the screen (grid/flex items default to their content width) */
+.stack > *, .col > *, .overview > *, dialog.sheet form > *, .set-row > *, .sec-actions > *, .simple-list > * > * { min-width: 0; }
+dialog.sheet { max-width: calc(100vw / var(--z, 1) - 12px); overflow-x: hidden; }
+dialog.sheet input, dialog.sheet select, dialog.sheet textarea { max-width: 100%; min-width: 0; }
+.sec-actions { flex-wrap: wrap; row-gap: 8px; }
+
+/* Narrow phones / big text: things shrink or wrap instead of running off the edge */
+.sheet-actions { flex-wrap: wrap; row-gap: 8px; }
+.sheet-actions .btn { min-width: 0; }
+.cat-move { flex-wrap: wrap; }
+.cat-move label { flex-basis: 160px; }
+.topbar .cycle-nav { min-width: 0; flex: 0 1 auto; }
+.topbar .cycle-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sum-grid { grid-template-columns: repeat(auto-fit, minmax(88px, 1fr)); }
+.sum-grid > * { min-width: 0; }
+.entry { grid-template-columns: auto minmax(0, 1fr) auto; }
+.tabs-bottom { grid-template-columns: minmax(0, 1fr) 72px minmax(0, 1fr) minmax(0, 1fr); }
+.tabs-bottom button { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.simple-list > * { min-width: 0; }
+.cat-row { grid-template-columns: minmax(64px, 96px) minmax(24px, 1fr) auto; }
+.cat-row > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.biggest li { grid-template-columns: minmax(0, 1fr) auto 46px; }
+.tabs-bottom button { font-size: 11.5px; }
+
+/* Filter row: dropdowns wrap under each other before they get too small to read */
+.frow { flex-wrap: wrap; row-gap: 6px; }
+.fsel { flex: 1 1 86px; }
+/* Very narrow lists (small phone + big text): hide the category and turn "owed" into a small dot */
+#list { container-type: inline-size; }
+@container (max-width: 250px) {
+  #list .entry .s { display: none; }
+  #list .entry .t { max-width: none; }
+  #list .entry .r .badge { font-size: 0; padding: 0; width: 8px; height: 8px; min-width: 8px; border-radius: 50%; background: var(--warn); }
+}
+.tabs-bottom { container-type: inline-size; }
+@container (max-width: 330px) { .tabs-bottom button { font-size: 10px; letter-spacing: -.2px; } }
+
+/* Tiny top bar (small phone + big text): drop the logo so the dates fit */
+.topbar { container-type: inline-size; }
+@container (max-width: 290px) { .topbar .brand { display: none; } .topbar .cycle-nav { margin-left: -8px; } }
+@container (max-width: 236px) { .topbar #refresh { display: none; } }
