@@ -21,10 +21,9 @@ html.themed body {
 html.themed body::before { content: ""; position: fixed; inset: 0; z-index: -2; pointer-events: none; background-repeat: repeat; }
 html.themed :is(h1, h2, .brand, .owed .amt, .sum-grid .v, .cycle-label, .tabs-top button, .tabs-bottom button, .day) { font-family: var(--hf), "Schibsted Grotesk", system-ui, sans-serif; }
 html.themed :is(.entry .t, .biggest li > div:first-child > div:first-child, .cat-row > span:first-child) { font-family: var(--lyf), Newsreader, Georgia, serif; font-size: calc(var(--lys, 1) * 1.06em); }
-html.themed .chip { --lc: var(--accent); }
 html.themed .topbar { background: color-mix(in srgb, var(--surface) 88%, transparent); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
 html.themed .tabs-bottom { background: color-mix(in srgb, var(--surface) 92%, transparent); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
-html.themed .chip.on, html.themed .seg input:checked + span { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+html.themed .seg input:checked + span { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 html.themed .toast { background: var(--ink); color: var(--bg); }
 
 /* No animation / plain background (Appearance switches) */
@@ -440,7 +439,7 @@ html.themed:not(.seethru):not(#_) :is(.card, dialog.sheet) { background-color: c
 html.themed:not(.seethru):not(#_) .owed { background-color: color-mix(in srgb, var(--ink) 7%, var(--surface)) !important; }
 html.themed:not(.seethru):not(#_) .owed.due { background-color: color-mix(in srgb, var(--warn) 18%, var(--surface)) !important; }
 html.themed:not(#_) :is(input:not(.switch):not([type="checkbox"]):not([type="radio"]), select) { background-color: var(--surface) !important; color: var(--ink) !important; }
-html.themed:not(.seethru):not(#_) :is(.chip:not(.on), .seg input:not(:checked) + span, .btn:not(.primary)) { background-color: var(--surface); }
+html.themed:not(.seethru):not(#_) :is(.seg input:not(:checked) + span, .btn:not(.primary)) { background-color: var(--surface); }
 html.themed:not(.seethru):not(#_) .topbar { background: color-mix(in srgb, var(--surface) 96%, transparent) !important; }
 html.themed:not(#_) .reminder { background: color-mix(in srgb, var(--warn) 20%, var(--surface)); color: var(--ink); border: 1px solid color-mix(in srgb, var(--warn) 50%, transparent); }
 html.themed:not(#_) .sync-banner { background: color-mix(in srgb, var(--warn) 22%, var(--surface)); color: var(--ink); }
@@ -458,4 +457,3 @@ html.themed:not(#_) .search-btn.on { background: var(--accent); color: var(--on-
 html.themed .money { font-variant-numeric: normal; }
 
 html.themed .tabs-bottom .add-tab i, html.themed .add-inline { background: var(--accent) !important; color: var(--on-accent) !important; }
-html.themed .tabs-bottom .add-tab i { border-color: var(--surface); }

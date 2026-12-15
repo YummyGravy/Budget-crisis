@@ -1,42 +1,40 @@
-# Budget Crisis: Google Drive version, setup
+# Budget Crisis
 
-Do Parts 1–2 from my earlier message first (GitHub repo + Google Cloud Console). In Google Cloud, the Authorized JavaScript origin is **https://yummygravy.github.io**, and the API key website is **https://yummygravy.github.io/***. Then:
+A small shared purchase tracker for a household. Each person buys things on their own card; the app works out what the joint account owes each of them back before their card closes.
 
-## 3. Fill in config.js
-Open `config.js` in Notepad and paste in your **Client ID**, **API key** and **project number** between the quotes. Save.
-(Or send them to me and I'll fill it in.)
+- Runs entirely in the browser (installable as a home-screen app). Hosted on GitHub Pages.
+- All data lives in one file, **Budget Crisis data.json**, in the owner's Google Drive, shared with the other people in the household.
+- Google access uses the `drive.file` permission only: the app can open files it created or that you picked, nothing else in your Drive.
+- No server, no AI, no ads, no tracking.
 
-## 4. Upload to GitHub
-1. Open your `budget-crisis` repo on github.com → **Add file → Upload files**.
-2. Drag in **everything inside the `budget-crisis` folder**: `index.html`, `app.js`, `styles.css`, `config.js`, `sw.js`, `manifest.webmanifest`, `README.md`, and the `icons` folder. They need to sit at the top level of the repo, not inside a subfolder.
-   - ⚠️ **Don't upload the "Keep private" folder.** It holds your purchase history and stays on your phone or PC.
-3. **Commit changes**. Wait about a minute, then open **https://yummygravy.github.io/Budget-crisis/** (the capital B matters).
+## Files
+Everything sits at the top level of the repo:
+`index.html`, `app.js`, `styles.css`, `themes.css`, `themes.js`, `themes-fx.js`, `qrcode.js`, `config.js`, `sw.js`, `manifest.webmanifest`, `privacy.html`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`.
 
-## 5. First run: you
-1. Open the address in Chrome on your phone → **Continue with Google** → pick your account → **Allow**.
-2. Fill in both closing days (22 and 25), the joint income (11400), and 's Google email. Then tap **Start a new Budget Crisis file**.
-   - This creates **Budget Crisis data.json** in your Drive and shares it with .
-3. Tap **I'm Matt**.
-4. **Import your history:** tap **Import CSV** on the banner (or Manage → Import from CSV) and pick `Budget Crisis history Oct-Nov 2026.csv` from the "Keep private" folder. Then do the same with `Budget Crisis recurring bills.csv`.
-   - Put both files on your phone first (Drive or Downloads), or do this step on the PC.
-   - Your original sheet export works too, but the history file has the categories already sorted out.
-5. Chrome ⋮ → **Add to home screen → Install**.
+Never upload personal exports (purchase history CSVs, the client-secret JSON from Google Cloud). The repo is public.
 
----
+## Google Cloud setup (once)
+- OAuth client (Web): **Authorized JavaScript origin** = `https://USERNAME.github.io` (no slash or path).
+- API key restricted to the website `https://USERNAME.github.io/*`, with Google Picker API and Google Drive API enabled.
+- OAuth consent screen published (otherwise sign-in expires every week).
+- Put the Client ID, API key and project number in `config.js`.
 
-## Day to day
-- **Opening the app:** your numbers show right away. If it's been more than an hour, a bar at the top says *"Showing what was saved on this phone"*. Tap **Continue with Google** to sync. Adding or changing anything will ask you to continue too.
-- **New entries** show up within about a minute while the app is open, or right away when you tap ↻ or reopen it.
-- **Both saving at once is safe.** Every save re-reads the file first, so neither phone overwrites the other.
+## First run
+1. **First person:** open the site → **Continue with Google** → fill in closing days, income and the other person's email → **Start a new Budget Crisis file**. This creates the Drive file and shares it.
+2. **Everyone else:** open the site → **Continue with Google** → **Open the file shared with me** → pick **Budget Crisis data.json**.
+3. Add to home screen: Chrome ⋮ → **Add to home screen**. On iPhone: Safari → Share → **Add to Home Screen**.
+4. Old history can be brought in from **Settings › Your data › Import from CSV**.
 
 ## Your data
-- It's one file: **Budget Crisis data.json** in your Drive. Don't edit it by hand, and don't rename or move it to the trash.
-- **Drive keeps earlier versions automatically.** If something ever goes wrong: right-click the file in Drive → **Manage versions** (or File information → Versions).
-- **Manage → Save a spreadsheet copy to Drive** creates a normal Google Sheet of every entry, readable without the app.
-- If the app ever disappeared, that spreadsheet copy plus the JSON file are everything.
+- Don't edit the JSON by hand, rename it, or move it to the trash.
+- Drive keeps earlier versions of the file (Drive → the file → **Manage versions**).
+- **Settings › Your data › Save a spreadsheet copy to Drive** makes a normal Google Sheet of every entry.
+- Changes save in the background; if there's no signal they wait on the phone and save later.
 
-## If something goes wrong
-- **"Chrome blocked the sign-in window":** tap the button again. Google's sign-in opens in a small window, and it has to come straight from a tap.
-- **Weekly sign-out keeps happening:** the Google Cloud app is probably still in "Testing." Go to Google Cloud Console → OAuth consent screen / Google Auth Platform → **Audience → Publish app**.
-- **"Access blocked" or "redirect_uri_mismatch" at sign-in:** the Authorized JavaScript origin must be exactly `https://USERNAME.github.io`, with no slash or path after it.
-- **Updating the app later:** upload the changed files to the repo again (same steps as 4). Your data isn't touched.
+## Updating
+Upload the changed files to the repo. Each release bumps the `?v=` number in `index.html`, the cache name in `sw.js`, and `APP_VERSION` in `app.js` (shown in Settings › About). Data in Drive is never touched by an update.
+
+## Troubleshooting
+- **"Chrome blocked the sign-in window":** tap the button again; sign-in has to start from a tap.
+- **"Access blocked" / "redirect_uri_mismatch":** the Authorized JavaScript origin doesn't match the site address exactly.
+- **Signed out every week:** the consent screen is still in "Testing"; publish it.
