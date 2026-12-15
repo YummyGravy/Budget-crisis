@@ -14,26 +14,19 @@ Open `config.js` in Notepad and paste in your **Client ID**, **API key** and **p
 
 ## 5. First run: you
 1. Open the address in Chrome on your phone → **Continue with Google** → pick your account → **Allow**.
-2. Fill in both closing days (22 and 25), the joint income (11400), and Taylor's Google email. Then tap **Start a new Budget Crisis file**.
-   - This creates **Budget Crisis data.json** in your Drive and shares it with Taylor.
+2. Fill in both closing days (22 and 25), the joint income (11400), and 's Google email. Then tap **Start a new Budget Crisis file**.
+   - This creates **Budget Crisis data.json** in your Drive and shares it with .
 3. Tap **I'm Matt**.
 4. **Import your history:** tap **Import CSV** on the banner (or Manage → Import from CSV) and pick `Budget Crisis history Oct-Nov 2026.csv` from the "Keep private" folder. Then do the same with `Budget Crisis recurring bills.csv`.
    - Put both files on your phone first (Drive or Downloads), or do this step on the PC.
    - Your original sheet export works too, but the history file has the categories already sorted out.
 5. Chrome ⋮ → **Add to home screen → Install**.
 
-## 6. First run: Taylor
-1. She opens the same address → **Continue with Google** → **Allow**.
-2. **Open the file shared with me** → picks **Budget Crisis data.json** (it's under "Shared with me").
-3. **I'm Taylor**, then Add to home screen.
-
-That's it. Neither of you does steps 5–6 again, even on a new phone, except signing in.
-
 ---
 
 ## Day to day
 - **Opening the app:** your numbers show right away. If it's been more than an hour, a bar at the top says *"Showing what was saved on this phone"*. Tap **Continue with Google** to sync. Adding or changing anything will ask you to continue too.
-- **Taylor's entries** show up within about a minute while the app is open, or right away when you tap ↻ or reopen it.
+- **New entries** show up within about a minute while the app is open, or right away when you tap ↻ or reopen it.
 - **Both saving at once is safe.** Every save re-reads the file first, so neither phone overwrites the other.
 
 ## Your data
