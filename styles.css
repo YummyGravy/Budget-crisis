@@ -489,3 +489,34 @@ dialog.sheet input, dialog.sheet select, dialog.sheet textarea { max-width: 100%
 .owed .who { overflow: visible; white-space: nowrap; }
 .owed .amt { margin-left: auto; }
 .owed .btn { max-width: 100%; white-space: normal; }
+
+/* ---------- Spending limits ---------- */
+.limit-list { display: grid; gap: 2px; max-height: 52vh; overflow-y: auto; }
+.limit-row { padding: 8px 0; border-bottom: 1px solid var(--line); display: grid; gap: 5px; min-width: 0; }
+.limit-row:last-child { border-bottom: 0; }
+.lr-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; }
+.lr-name { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lr-amt { display: flex; align-items: center; gap: 2px; flex: none; margin: 0; }
+.lr-amt span { color: var(--muted); }
+.lr-amt input { width: 96px; text-align: right; padding: 6px 8px; }
+.lr-note { font-size: 12px; color: var(--muted); }
+.limit-row .track, .cat-row.has-limit .track { position: relative; display: flex; height: 8px; background: var(--soft); border-radius: 99px; overflow: hidden; }
+.limit-row .track i, .cat-row.has-limit .track i { display: block; height: 100%; background: var(--accent); border-radius: 0; }
+.limit-row .track b, .cat-row.has-limit .track b { display: block; height: 100%; background: color-mix(in srgb, var(--accent) 35%, transparent); }
+:is(.limit-row, .cat-row.has-limit).near .track i { background: var(--warn); }
+:is(.limit-row, .cat-row.has-limit).over .track i { background: var(--neg); }
+:is(.limit-row, .cat-row.has-limit).expected .track b { background: color-mix(in srgb, var(--warn) 45%, transparent); }
+.limit-row.near .lr-note { color: var(--warn); font-weight: 600; }
+.limit-row.over .lr-note { color: var(--neg); font-weight: 600; }
+.cat-row.has-limit small { color: var(--muted); font-weight: 400; }
+.cat-row.has-limit.near .money { color: var(--warn); }
+.cat-row.has-limit.over .money { color: var(--neg); }
+.reminder.over { background: color-mix(in srgb, var(--neg) 14%, var(--card)); color: var(--neg); }
+.limit-hint { margin: -4px 0 0; font-size: 13px; padding: 7px 10px; border-radius: 10px; background: var(--soft); color: var(--muted); }
+.limit-hint.near { background: var(--warn-soft); color: var(--warn); font-weight: 600; }
+.limit-hint.over { background: color-mix(in srgb, var(--neg) 14%, var(--card)); color: var(--neg); font-weight: 600; }
+.cat-limit-bar { flex: none; margin: 0 14px 6px; font-size: 12.5px; padding: 6px 10px; border-radius: 8px; background: var(--soft); color: var(--muted); }
+.cat-limit-bar.near { background: var(--warn-soft); color: var(--warn); font-weight: 600; }
+.cat-limit-bar.over { background: color-mix(in srgb, var(--neg) 14%, var(--card)); color: var(--neg); font-weight: 600; }
+.cat-row.has-limit .money { display: flex; flex-wrap: wrap; justify-content: flex-end; column-gap: 3px; min-width: 0; text-align: right; }
+.cat-row.has-limit .money small { white-space: nowrap; }

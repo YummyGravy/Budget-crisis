@@ -30,7 +30,7 @@ const CATEGORY_RULES = [
   ['Fun', ['movie', 'concert', 'game', 'liquor', 'wine', 'brewery']],
 ];
 
-const APP_VERSION = '1.33'; // bump with each release (matches the ?v= number in index.html)
+const APP_VERSION = '1.34'; // bump with each release (matches the ?v= number in index.html)
 // ---------- Setup ----------
 const byName = (a, b) => String(a).localeCompare(String(b), undefined, { sensitivity: 'base' });
 const $ = (s, el = document) => el.querySelector(s);
@@ -303,6 +303,7 @@ function normalize(d) {
   d.people.forEach((p, i) => { p.color = p.color || PALETTE[i % PALETTE.length]; p.closing_day = Number(p.closing_day) || 28; p.email = p.email || ''; });
   if (!Array.isArray(d.settings.categories)) d.settings.categories = [...DEFAULT_CATEGORIES];
   d.settings.categories_added = d.settings.categories_added || [];
+  if (!d.settings.limits || typeof d.settings.limits !== 'object' || Array.isArray(d.settings.limits)) d.settings.limits = {};
   for (const c of NEW_CATEGORIES) if (!d.settings.categories_added.includes(c)) {
     if (!d.settings.categories.includes(c)) d.settings.categories.push(c);
     d.settings.categories_added.push(c);
@@ -431,6 +432,8 @@ const ops = {
     }
     for (const p of d.purchases) if (p.category === oldName) p.category = name;
     for (const r of d.recurring) if (r.category === oldName) r.category = name;
+    const lim = d.settings.limits || (d.settings.limits = {});
+    if (lim[oldName] !== undefined) { if (lim[name] === undefined) lim[name] = lim[oldName]; delete lim[oldName]; } // merging keeps the target's own limit
   },
   saveRecurringAndPost(d, row, today) { ops.saveRecurring(d, row); ops.postDue(d, today); },
   importRecurring(d, bills, today) {
@@ -443,7 +446,13 @@ const ops = {
     for (const p of items) if (!have.has(key(p)))
       d.purchases.push({ id: newId(), ...p, transfer_id: null, recurring_id: null, recurring_cycle: null, created_by: 'import', created_at: nowIso() });
   },
-  removeCategory(d, name) { d.settings.categories = d.settings.categories.filter(c => c !== name); },
+  removeCategory(d, name) { d.settings.categories = d.settings.categories.filter(c => c !== name); delete d.settings.limits[name]; },
+  // Soft spending limit for a category, per budget cycle, everyone combined. 0 / empty clears it.
+  setLimit(d, cat, amount) {
+    const n = round2(Number(amount) || 0);
+    if (n < 0) throw new Error('A limit can\'t be negative.');
+    if (n) d.settings.limits[cat] = n; else delete d.settings.limits[cat];
+  },
   // Enters recurring bills whose day has arrived (current + previous cycle).
   postDue(d, today) {
     const sd = d.settings.cycle_start_day, cur = cycleStartWith(today, sd);
@@ -804,6 +813,13 @@ function renderReminders() {
       out.push(`<div class="reminder">Transfer ${money(amt)} to ${person} ${when}: ${person}'s card closes ${days === 0 ? 'today' : `in ${days} day${days === 1 ? '' : 's'}`}.</div>`);
     }
   }
+  if (state.cycleStart === cycleStartFor(today)) {
+    const sts = Object.keys(limits()).map(c => limitStatus(c));
+    for (const st of sts.filter(x => x.level === 'over'))
+      out.push(`<div class="reminder over">${esc(st.cat)} is ${money(st.spent - st.limit)} over its ${money(st.limit)} limit this cycle.</div>`);
+    const near = sts.filter(x => x.level === 'near');
+    if (near.length) out.push(`<div class="reminder near">Getting close: ${near.map(x => `${esc(x.cat)} ${pctOf(x.spent, x.limit)}% (${money(x.left)} left)`).join(', ')}.</div>`);
+  }
   if (!state.data.purchases.length && !state.data.recurring.length)
     out.push(`<div class="reminder backup">No entries yet. Import your old sheet or a recurring-bills list?
       <button class="btn small" data-import>Import CSV</button></div>`);
@@ -874,15 +890,84 @@ function renderBiggest() {
     : '<li class="empty">Nothing yet this cycle.</li>';
 }
 
+// ---------- Category limits ----------
+const NEAR = 0.8; // "getting close" from 80% of the limit
+const limits = () => state.settings.limits || {};
+// Spending in a category for the cycle starting cs (refunds count against it). skipId leaves out the entry being edited.
+function catSpentIn(cat, cs, skipId = null) {
+  const ce = cycleEnd(cs);
+  return round2(state.data.purchases.filter(p => p.category === cat && p.id !== skipId && p.purchase_date >= cs && p.purchase_date <= ce)
+    .reduce((t, p) => t + Number(p.amount), 0));
+}
+// Where a category stands this cycle: spent, bills still to come, and ok / near / over.
+function limitStatus(cat, cs = state.cycleStart) {
+  const limit = Number(limits()[cat]) || 0;
+  const spent = catSpentIn(cat, cs);
+  const coming = cs === state.cycleStart ? round2(sum(upcomingRecurring().filter(r => r.category === cat))) : 0;
+  const level = !limit ? 'none' : spent > limit ? 'over' : spent >= limit * NEAR ? 'near' : spent + coming > limit ? 'expected' : 'ok';
+  return { cat, limit, spent, coming, level, left: round2(limit - spent) };
+}
+const pctOf = (x, limit) => Math.round((x / limit) * 100);
+
+function renderLimits() {
+  const box = $('#limitList'); if (!box) return;
+  const cats = [...state.settings.categories].sort(byName);
+  const set = cats.filter(c => limits()[c]).length;
+  $('#limitCount').textContent = set ? `${set} set` : 'none set';
+  box.innerHTML = cats.map(c => {
+    const st = limitStatus(c);
+    const fill = st.limit ? Math.min(100, (st.spent / st.limit) * 100) : 0;
+    const exp = st.limit ? Math.min(100 - fill, (st.coming / st.limit) * 100) : 0;
+    const note = !st.limit ? `${money(st.spent)} this cycle` : st.level === 'over' ? `${money(st.spent)} · ${money(-st.left)} over`
+      : `${money(st.spent)} · ${money(st.left)} left${st.coming ? ` · ${money(st.coming)} in bills to come` : ''}`;
+    return `<div class="limit-row ${st.level}">
+      <div class="lr-top"><span class="lr-name">${esc(c)}</span>
+        <label class="lr-amt"><span>$</span><input data-limit="${esc(c)}" inputmode="decimal" placeholder="No limit" value="${st.limit ? st.limit : ''}" aria-label="Limit for ${esc(c)}"></label></div>
+      ${st.limit ? `<div class="track"><i style="width:${fill}%"></i><b style="width:${exp}%"></b></div>` : ''}
+      <div class="lr-note">${note}</div></div>`;
+  }).join('');
+}
+function saveLimitInput(inp) {
+  const cat = inp.dataset.limit, raw = inp.value.trim();
+  const n = raw ? parseMoney(raw) : 0;
+  if (raw && !(n >= 0)) { toast('Enter an amount, or leave it empty for no limit.', true); inp.value = limits()[cat] || ''; return; }
+  if (round2(n) === round2(Number(limits()[cat]) || 0)) return;
+  if (act('setLimit', cat, n)) toast(n ? `${cat} limit: ${money(n)} per cycle` : `${cat} limit removed`);
+}
+
+// The entry form's line under Category: how this purchase sits against the limit.
+function updateLimitHint() {
+  const el = $('#fLimit'); if (!el) return;
+  const cat = $('#fCat').value, limit = Number(limits()[cat]) || 0;
+  if (!limit) { el.hidden = true; return; }
+  const date = $('#fDate').value || todayISO(), cs = cycleStartFor(date);
+  const before = catSpentIn(cat, cs, state.editing?.id);
+  let amt = parseMoney($('#fAmount').value) || 0; if ($('#fRefund').checked) amt = -amt;
+  const after = round2(before + amt), left = round2(limit - after);
+  el.hidden = false;
+  el.className = 'limit-hint ' + (after > limit ? 'over' : after >= limit * NEAR ? 'near' : 'ok');
+  el.textContent = after > limit
+    ? (before > limit ? `${cat} is already over its ${money(limit)} limit this cycle (${money(after - limit)} over with this).` : `This puts ${cat} ${money(after - limit)} over its ${money(limit)} limit.`)
+    : `${cat}: ${money(left)} left of ${money(limit)} this cycle${amt ? ' after this' : ''}.`;
+}
+
 function renderCats() {
+  renderLimits();
   const totals = new Map();
   for (const p of state.purchases) totals.set(p.category, round2((totals.get(p.category) || 0) + Number(p.amount)));
-  const rows = [...totals].filter(([, v]) => v > 0).sort((a, b) => byName(a[0], b[0]));
-  const max = Math.max(1, ...rows.map(r => r[1]));
-  $('#cats').innerHTML = rows.length ? rows.map(([c, v]) => `<div class="cat-row">
-      <span>${esc(c)}</span><div class="track"><i style="width:${(v / max) * 100}%"></i></div>
-      <span class="money">${money(v)}</span></div>`).join('')
-    : '<div class="empty">Nothing yet this cycle.</div>';
+  for (const c of Object.keys(limits())) if (!totals.has(c)) totals.set(c, 0); // budgets show even before any spending
+  const rows = [...totals].filter(([c, v]) => v > 0 || limits()[c]).sort((a, b) => byName(a[0], b[0]));
+  const max = Math.max(1, ...rows.filter(([c]) => !limits()[c]).map(r => r[1]));
+  $('#cats').innerHTML = rows.length ? rows.map(([c, v]) => {
+    const st = limitStatus(c);
+    if (!st.limit) return `<div class="cat-row">
+      <span>${esc(c)}</span><div class="track"><i style="width:${(Math.max(0, v) / max) * 100}%"></i></div>
+      <span class="money">${money(v)}</span></div>`;
+    const fill = Math.min(100, (Math.max(0, st.spent) / st.limit) * 100), exp = Math.min(100 - fill, (st.coming / st.limit) * 100);
+    return `<div class="cat-row has-limit ${st.level}" title="${esc(c)}: ${money(st.spent)} of ${money(st.limit)}${st.coming ? `, ${money(st.coming)} in bills to come` : ''}">
+      <span>${esc(c)}</span><div class="track"><i style="width:${fill}%"></i><b style="width:${exp}%"></b></div>
+      <span class="money">${money(st.spent)}<small> / ${usd0.format(st.limit)}</small></span></div>`;
+  }).join('') : '<div class="empty">Nothing yet this cycle.</div>';
 }
 
 function renderEntries() {
@@ -892,7 +977,15 @@ function renderEntries() {
   $('#fWho').innerHTML = who.map(c => opt(c, c === 'All' ? 'Everyone' : c === 'Owed' ? 'Owed only' : c, state.filter)).join('');
   const cats = [...new Set([...state.settings.categories, ...state.purchases.map(p => p.category)].filter(Boolean))].sort(byName);
   if (state.cat !== 'All' && !cats.includes(state.cat)) cats.push(state.cat);
-  $('#fCatSel').innerHTML = opt('All', 'All categories', state.cat) + cats.map(c => opt(c, c, state.cat)).join('');
+  const flag = c => { const l = limitStatus(c).level; return l === 'over' ? `${c} · over limit` : l === 'near' ? `${c} · near limit` : c; };
+  $('#fCatSel').innerHTML = opt('All', 'All categories', state.cat) + cats.map(c => opt(c, flag(c), state.cat)).join('');
+  const lim = state.cat !== 'All' && limitStatus(state.cat);
+  $('#catLimitBar').hidden = !(lim && lim.limit);
+  if (lim && lim.limit) {
+    $('#catLimitBar').className = 'cat-limit-bar ' + lim.level;
+    $('#catLimitBar').textContent = lim.level === 'over' ? `${lim.cat}: ${money(lim.spent)} of ${money(lim.limit)} · ${money(-lim.left)} over`
+      : `${lim.cat}: ${money(lim.spent)} of ${money(lim.limit)} · ${money(lim.left)} left${lim.coming ? ` · ${money(lim.coming)} in bills to come` : ''}`;
+  }
   $('#fWho').classList.toggle('on', state.filter !== 'All'); $('#fCatSel').classList.toggle('on', state.cat !== 'All');
   $('#showBills').checked = state.showBills;
   const q = state.search.trim().toLowerCase();
@@ -1000,7 +1093,7 @@ function openEntry(p = null) {
   const t = locked && state.transfers.find(x => x.id === p.transfer_id);
   $('#lockedNote').hidden = !locked;
   $('#lockedNote').textContent = locked ? `Paid back${t ? ' on ' + fmtDate(t.transfer_date) : ''}. Amount and payer are locked; undo that transfer under Manage to change them.` : '';
-  $('#entryDialog').showModal();
+  $('#entryDialog').showModal(); updateLimitHint();
   if (!p) setTimeout(() => $('#fAmount').focus(), 50);
 }
 async function saveEntry(e) {
@@ -1425,6 +1518,9 @@ function wireUI() {
   $('#themeAnim').addEventListener('change', e => { window.setThemeAnim(e.target.checked); renderThemes(); });
   $('#themePlain').addEventListener('change', e => { window.setThemePlain(e.target.checked); renderThemes(); });
   $('#catEditForm').addEventListener('submit', saveCatDialog);
+  $('#limitList').addEventListener('change', e => { const i = e.target.closest('[data-limit]'); if (i) saveLimitInput(i); });
+  $('#limitList').addEventListener('keydown', e => { const i = e.target.closest('[data-limit]'); if (i && e.key === 'Enter') { e.preventDefault(); i.blur(); } });
+  ['#fAmount', '#fCat', '#fDate', '#fRefund'].forEach(sel => { $(sel).addEventListener('input', updateLimitHint); $(sel).addEventListener('change', updateLimitHint); });
   $('#catMoveTo').addEventListener('change', e => { $('#catMoveBtn').disabled = !e.target.value; });
   // Swap one category for another everywhere: every entry and bill moves over, the old one is removed.
   $('#catMoveBtn').addEventListener('click', async () => {
@@ -1489,7 +1585,7 @@ function wireUI() {
   $('#fDesc').addEventListener('input', () => {
     if (state.catTouched) return;
     const g = guessCategory($('#fDesc').value);
-    fillCats($('#fCat'), g || 'Misc'); $('#fCatAuto').hidden = !g;
+    fillCats($('#fCat'), g || 'Misc'); $('#fCatAuto').hidden = !g; updateLimitHint();
   });
   $('#fCat').addEventListener('change', () => { state.catTouched = true; $('#fCatAuto').hidden = true; });
   $('#fDesc').addEventListener('blur', () => { const el = $('#fDesc'), t = tidyDesc(el.value); if (t !== el.value) el.value = t; });
