@@ -10,9 +10,9 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=39">
-  <link rel="stylesheet" href="themes.css?v=39">
-  <script src="themes.js?v=39"></script>
+  <link rel="stylesheet" href="styles.css?v=40">
+  <link rel="stylesheet" href="themes.css?v=40">
+  <script src="themes.js?v=40"></script>
 </head>
 <body data-view="home">
   <div id="wx" aria-hidden="true"></div>
@@ -219,19 +219,22 @@
           </div>
           <div id="themePanel" class="theme-panel" hidden>
             <div id="themeGrid" class="theme-grid" role="group" aria-label="Themes"></div>
-            <label class="set-row toggle-row">
-              <div><div>Animated backgrounds</div><div class="muted small">Themes with a ⚡ badge move, which uses a bit more battery. Off stops all movement.</div></div>
-              <input type="checkbox" id="themeAnim" class="switch">
-            </label>
-            <label class="set-row toggle-row">
-              <div><div>See-through panels</div><div class="muted small">Lyric Buddy style: the background shows through. Harder to read on busy themes.</div></div>
-              <input type="checkbox" id="themeSee" class="switch">
-            </label>
-            <label class="set-row toggle-row">
-              <div><div>Plain background</div><div class="muted small">Keep the theme's colours, drop its background art.</div></div>
-              <input type="checkbox" id="themePlain" class="switch">
-            </label>
+            <button type="button" id="themeDone" class="btn small theme-done">Done</button>
           </div>
+          <div class="set-sub">Theme effects</div>
+          <label class="set-row toggle-row">
+            <div><div>Animated backgrounds</div><div class="muted small">Themes with a ⚡ badge move, which uses a bit more battery. Off stops all movement.</div></div>
+            <input type="checkbox" id="themeAnim" class="switch">
+          </label>
+          <label class="set-row toggle-row">
+            <div><div>See-through panels</div><div class="muted small">Lyric Buddy style: the background shows through. Harder to read on busy themes.</div></div>
+            <input type="checkbox" id="themeSee" class="switch">
+          </label>
+          <label class="set-row toggle-row">
+            <div><div>Plain background</div><div class="muted small">Keep the theme's colours, drop its background art.</div></div>
+            <input type="checkbox" id="themePlain" class="switch">
+          </label>
+          <div class="set-sub">Layout</div>
           <label class="set-row toggle-row">
             <div><div>Show upcoming bills in Entries</div><div class="muted small">Lists recurring bills that haven't posted yet, greyed out.</div></div>
             <input type="checkbox" id="showBills" class="switch">
@@ -299,7 +302,7 @@
       <button data-go="home"><span>◐</span>Overview</button>
       <button data-go="entries"><span>≡</span>Entries</button>
       <button class="add-tab" data-add aria-label="Add purchase"><i>+</i></button>
-      <button data-go="data"><span>◔</span>Data</button>
+      <button data-go="data"><span><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 20V13M12 20V5M19 20v-9"/></svg></span>Data</button>
       <button data-go="manage"><span>⇄</span>Manage</button>
     </nav>
   </div>
@@ -427,10 +430,10 @@
 
   <div id="toast" class="toast" role="status" hidden></div>
 
-  <script src="config.js?v=39"></script>
+  <script src="config.js?v=40"></script>
   <script src="https://accounts.google.com/gsi/client" async></script>
-  <script src="themes-fx.js?v=39"></script>
-  <script src="qrcode.js?v=39" defer></script>
-  <script src="app.js?v=39"></script>
+  <script src="themes-fx.js?v=40"></script>
+  <script src="qrcode.js?v=40" defer></script>
+  <script src="app.js?v=40"></script>
 </body>
 </html>

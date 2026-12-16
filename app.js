@@ -30,7 +30,7 @@ const CATEGORY_RULES = [
   ['Fun', ['movie', 'concert', 'game', 'liquor', 'wine', 'brewery']],
 ];
 
-const APP_VERSION = '1.39'; // bump with each release (matches the ?v= number in index.html)
+const APP_VERSION = '1.40'; // bump with each release (matches the ?v= number in index.html)
 // ---------- Setup ----------
 const byName = (a, b) => String(a).localeCompare(String(b), undefined, { sensitivity: 'base' });
 const $ = (s, el = document) => el.querySelector(s);
@@ -1843,6 +1843,7 @@ function wireUI() {
   $('#aboutVer').textContent = 'v' + APP_VERSION; $$('.about-ver').forEach(el => (el.textContent = APP_VERSION));
   $('#copyAppLink').addEventListener('click', () => copyAppLink());
   $$('#settings details.section[data-sec="share"]').forEach(d => d.addEventListener('toggle', () => d.open && renderShareQR()));
+  $('#themeDone').addEventListener('click', () => { $('#themeChange').click(); $('#themeChange').scrollIntoView({ block: 'nearest' }); });
   $('#themeChange').addEventListener('click', () => {
     const panel = $('#themePanel'), btn = $('#themeChange'), open = panel.hidden;
     panel.hidden = !open; btn.textContent = open ? 'Done' : 'Change'; btn.setAttribute('aria-expanded', String(open));
