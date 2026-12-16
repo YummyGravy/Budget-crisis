@@ -10,9 +10,9 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=38">
-  <link rel="stylesheet" href="themes.css?v=38">
-  <script src="themes.js?v=38"></script>
+  <link rel="stylesheet" href="styles.css?v=39">
+  <link rel="stylesheet" href="themes.css?v=39">
+  <script src="themes.js?v=39"></script>
 </head>
 <body data-view="home">
   <div id="wx" aria-hidden="true"></div>
@@ -77,6 +77,7 @@
       <div class="top-actions">
         <nav class="tabs-top">
           <button data-go="home">Overview</button>
+          <button data-go="data">Data</button>
           <button data-go="manage">Manage</button>
         </nav>
         <button id="refresh" class="icon-btn" aria-label="Refresh">↻</button>
@@ -136,6 +137,18 @@
       </div>
 
       <!-- Manage -->
+      <section id="data" class="stack" aria-label="Data">
+        <div class="chart-pick" id="chartPick" role="group" aria-label="Chart type"></div>
+        <div class="card chart-card" id="chartCard">
+          <div class="chart-head"><h2 id="chartTitle"></h2><span id="chartSub" class="muted small"></span></div>
+          <div id="chartBox" class="chart-box"></div>
+          <div id="chartTip" class="chart-tip" hidden></div>
+          <p id="chartNote" class="muted small chart-note"></p>
+          <button type="button" id="chartTableBtn" class="btn small">Show as table</button>
+          <div id="chartTable" class="chart-table" hidden></div>
+        </div>
+      </section>
+
       <section id="manage" class="stack">
         <details class="card section" data-sec="people" open>
           <summary><h2>People</h2><span class="muted small">who pays and gets paid back</span></summary>
@@ -284,8 +297,9 @@
 
     <nav class="tabs-bottom">
       <button data-go="home"><span>◐</span>Overview</button>
-      <button class="add-tab" data-add aria-label="Add purchase"><i>+</i></button>
       <button data-go="entries"><span>≡</span>Entries</button>
+      <button class="add-tab" data-add aria-label="Add purchase"><i>+</i></button>
+      <button data-go="data"><span>◔</span>Data</button>
       <button data-go="manage"><span>⇄</span>Manage</button>
     </nav>
   </div>
@@ -300,13 +314,13 @@
       <p id="lockedNote" class="note" hidden></p>
       <label class="amount-field">
         <span>Amount</span>
-        <div class="amount-wrap"><span>$</span><input id="fAmount" inputmode="decimal" autocomplete="off" placeholder="0.00" required></div>
+        <div class="amount-wrap"><span>$</span><input id="fAmount" inputmode="decimal" enterkeyhint="next" autocomplete="off" placeholder="0.00" required></div>
       </label>
       <label class="check"><input id="fRefund" type="checkbox"> Refund / return</label>
       <div class="desc-wrap">
         <label for="fDesc">What</label>
         <div class="desc-field">
-          <input id="fDesc" autocomplete="off" required placeholder="Store or item" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="descSuggest">
+          <input id="fDesc" autocomplete="off" enterkeyhint="next" required placeholder="Store or item" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="descSuggest">
           <button type="button" id="descToggle" class="desc-toggle" tabindex="-1" aria-label="Show names you've used">⌄</button>
           <div id="descSuggest" class="desc-suggest" role="listbox" hidden></div>
         </div>
@@ -318,7 +332,7 @@
         <p id="fLimit" class="limit-hint" hidden></p>
         <label>Date <input id="fDate" type="date" required></label>
       </div>
-      <label>Notes <input id="fNotes" autocomplete="off" placeholder="Optional"></label>
+      <label>Notes <input id="fNotes" autocomplete="off" enterkeyhint="done" placeholder="Optional"></label>
       <div class="sheet-actions">
         <button type="button" id="fDelete" class="btn danger" hidden>Delete</button>
         <span class="grow"></span>
@@ -413,10 +427,10 @@
 
   <div id="toast" class="toast" role="status" hidden></div>
 
-  <script src="config.js?v=38"></script>
+  <script src="config.js?v=39"></script>
   <script src="https://accounts.google.com/gsi/client" async></script>
-  <script src="themes-fx.js?v=38"></script>
-  <script src="qrcode.js?v=38" defer></script>
-  <script src="app.js?v=38"></script>
+  <script src="themes-fx.js?v=39"></script>
+  <script src="qrcode.js?v=39" defer></script>
+  <script src="app.js?v=39"></script>
 </body>
 </html>

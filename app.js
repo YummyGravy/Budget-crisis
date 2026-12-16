@@ -30,7 +30,7 @@ const CATEGORY_RULES = [
   ['Fun', ['movie', 'concert', 'game', 'liquor', 'wine', 'brewery']],
 ];
 
-const APP_VERSION = '1.38'; // bump with each release (matches the ?v= number in index.html)
+const APP_VERSION = '1.39'; // bump with each release (matches the ?v= number in index.html)
 // ---------- Setup ----------
 const byName = (a, b) => String(a).localeCompare(String(b), undefined, { sensitivity: 'base' });
 const $ = (s, el = document) => el.querySelector(s);
@@ -175,7 +175,7 @@ function pickSuggest(s) {
   const inp = $('#fDesc'); inp.value = s.name; hideSuggest();
   inp.dispatchEvent(new Event('input')); // runs the category guess
   if (!state.catTouched) { fillCats($('#fCat'), s.cat); $('#fCatAuto').hidden = false; updateLimitHint(); }
-  $('#fAmount').value ? $('#fNotes')?.focus() : $('#fAmount').focus();
+  inp.blur(); // picked from the list: put the keyboard away
 }
 
 function confirmBox(title, text, okLabel = 'OK') {
@@ -704,6 +704,7 @@ function show(id) { for (const s of ['gate', 'onboard', 'who', 'notice', 'app'])
 function notice(text) { $('#noticeText').textContent = text; show('notice'); }
 const isWide = () => matchMedia('(min-width: 720px)').matches;
 let lastView = 'home';
+let textMeasure = null;
 function go(v) {
   const cur = document.body.dataset.view;
   // The gear works as a toggle: pressing it again returns to wherever you were
@@ -711,6 +712,7 @@ function go(v) {
   else if (cur && cur !== 'settings') lastView = cur;
   if (v === 'entries' && isWide()) v = 'home';
   if (v === 'settings') renderThemes();
+  if (v === 'data') requestAnimationFrame(renderCharts);
   document.body.dataset.view = v;
   $$('[data-go]').forEach(b => b.classList.toggle('on', b.dataset.go === v));
   window.scrollTo({ top: 0 });
@@ -832,6 +834,7 @@ function render() {
   if (!state.data) return;
   renderCycleNav(); renderReminders(); renderOwed(); renderSummary(); renderBiggest(); renderCats();
   renderEntries(); renderTransfers(); renderRecurring(); renderSettings(); renderContributions();
+  if (document.body.dataset.view === 'data') renderCharts();
 }
 
 // Small screens / big text: switch the dates to a short form (11/23–12/22) instead of cutting them off.
@@ -961,6 +964,176 @@ function renderBiggest() {
       <div class="money">${money(p.amount)}</div>
       <div class="pct">${total ? ((p.amount / total) * 100).toFixed(1) : 0}%</div></li>`).join('')
     : '<li class="empty">Nothing yet this cycle.</li>';
+}
+
+// ---------- Data view: five ways to look at the numbers ----------
+// Categorical colours: a colour-blind-checked set (light and dark steps), assigned to categories in a
+// fixed order by name so a category keeps its colour between charts. People keep their own colours.
+const SERIES = { light: ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'],
+                 dark:  ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23', '#9887ef', '#eb6263'] };
+const OTHER = { light: '#9aa0a6', dark: '#6b7075' };
+const CHARTS = [['pie', 'Pie'], ['bars3d', '3D bars'], ['trend', 'Trend'], ['pace', 'Daily pace'], ['who', 'Who paid']];
+function isDarkSurface() {
+  const c = getComputedStyle(document.querySelector('.card') || document.body).backgroundColor.match(/[\d.]+/g) || [255, 255, 255];
+  const [r, g, b] = c.map(Number); return (0.2126 * r + 0.7152 * g + 0.0722 * b) < 128;
+}
+const prevCycle = cs => cycleStartFor(addDays(cs, -1));
+function lastCycles(n) { const out = [state.cycleStart]; while (out.length < n) out.unshift(prevCycle(out[0])); return out; }
+const inCycle = (cs, p) => p.purchase_date >= cs && p.purchase_date <= cycleEnd(cs);
+const shortMonth = cs => fmtDate(cycleEnd(cs), { month: 'short' }); // a cycle is named after the month it ends in
+// Category totals for the viewed cycle: the 7 biggest, then everything else as "Other".
+function catSlices() {
+  const t = new Map();
+  for (const p of state.purchases) t.set(p.category, round2((t.get(p.category) || 0) + Number(p.amount)));
+  const rows = [...t].filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+  const top = rows.slice(0, 7), rest = rows.slice(7);
+  const pal = SERIES[isDarkSurface() ? 'dark' : 'light'];
+  const order = [...top].map(r => r[0]).sort(byName); // colour by name order: stable, not by rank
+  const out = top.map(([c, v]) => ({ label: c, value: v, color: pal[order.indexOf(c)] }));
+  if (rest.length) out.push({ label: `Other (${rest.length})`, value: round2(rest.reduce((x, r) => x + r[1], 0)), color: OTHER[isDarkSurface() ? 'dark' : 'light'], other: true });
+  return out;
+}
+const svgEl = (w, h, body, label) => `<svg viewBox="0 0 ${w} ${h}" class="chart-svg" role="img" aria-label="${esc(label)}">${body}</svg>`;
+const tip = t => ` data-tip="${esc(t)}"`;
+const niceMax = v => { if (v <= 0) return 100; const m = 10 ** Math.floor(Math.log10(v)); return [1, 1.2, 1.6, 2, 2.4, 3, 4, 6, 8, 10].map(k => k * m).find(x => x >= v * 1.04) || 10 * m; };
+function axisY(max, top, bottom, left, right, steps = 4) {
+  let g = '';
+  for (let i = 0; i <= steps; i++) {
+    const v = (max / steps) * i, y = bottom - ((bottom - top) * i) / steps;
+    g += `<line x1="${left}" x2="${right}" y1="${y}" y2="${y}" class="grid"/><text x="${left - 6}" y="${y + 3.5}" class="tick" text-anchor="end">${v >= 1000 ? '$' + (v / 1000).toFixed(v % 1000 ? 1 : 0) + 'k' : usd0.format(v)}</text>`;
+  }
+  return g;
+}
+
+function chartPie() {
+  const sl = catSlices(), total = round2(sl.reduce((t, x) => t + x.value, 0));
+  if (!sl.length) return { svg: '', note: 'Nothing spent this cycle yet.', table: [] };
+  const R = 92, r = 58, cx = 110, cy = 110; let a = -Math.PI / 2, paths = '';
+  for (const x of sl) {
+    const ang = (x.value / total) * Math.PI * 2, a2 = a + ang - (sl.length > 1 ? 0.012 : 0); // small gap between slices
+    const large = ang > Math.PI ? 1 : 0, P = (rad, an) => `${cx + rad * Math.cos(an)},${cy + rad * Math.sin(an)}`;
+    paths += sl.length === 1 ? `<circle cx="${cx}" cy="${cy}" r="${(R + r) / 2}" fill="none" stroke="${x.color}" stroke-width="${R - r}"${tip(`${x.label}: ${money(x.value)} (100%)`)}/>`
+      : `<path d="M${P(R, a)} A${R},${R} 0 ${large} 1 ${P(R, a2)} L${P(r, a2)} A${r},${r} 0 ${large} 0 ${P(r, a)}Z" fill="${x.color}"${tip(`${x.label}: ${money(x.value)} (${Math.round((x.value / total) * 100)}%)`)}/>`;
+    a += ang;
+  }
+  const centre = `<text x="${cx}" y="${cy - 2}" text-anchor="middle" class="c-big">${usd0.format(total)}</text><text x="${cx}" y="${cy + 16}" text-anchor="middle" class="tick">spent</text>`;
+  const legend = sl.map(x => `<li><i style="background:${x.color}"></i><span class="lg-name">${esc(x.label)}</span><span class="money">${usd0.format(x.value)}</span><span class="lg-pct">${Math.round((x.value / total) * 100)}%</span></li>`).join('');
+  return { svg: `<div class="pie-wrap">${svgEl(220, 220, paths + centre, 'Spending by category')}<ul class="legend">${legend}</ul></div>`,
+    note: 'Share of this cycle\'s spending by category. Refunds are taken off.', table: [['Category', 'Spent', 'Share'], ...sl.map(x => [x.label, money(x.value), Math.round((x.value / total) * 100) + '%'])] };
+}
+
+function chartBars3d() {
+  const sl = catSlices().slice(0, 8);
+  if (!sl.length) return { svg: '', note: 'Nothing spent this cycle yet.', table: [] };
+  const W = 360, H = 250, left = 44, right = W - 14, top = 22, base = 186, dx = 9, dy = 6;
+  const max = niceMax(Math.max(...sl.map(x => x.value)));
+  const slot = (right - left - dx) / sl.length, bw = Math.min(30, slot * 0.58);
+  let g = axisY(max, top, base, left, right);
+  const shade = (hex, f) => `color-mix(in srgb, ${hex} ${Math.round(f * 100)}%, black)`;
+  sl.forEach((x, i) => {
+    const h = Math.max(2, ((base - top) * x.value) / max), x0 = left + slot * i + (slot - bw) / 2, y0 = base - h, t = tip(`${x.label}: ${money(x.value)}`);
+    g += `<g${t} class="bar3d">
+      <polygon points="${x0 + bw},${y0} ${x0 + bw + dx},${y0 - dy} ${x0 + bw + dx},${base - dy} ${x0 + bw},${base}" fill="${shade(x.color, 0.7)}"/>
+      <polygon points="${x0},${y0} ${x0 + dx},${y0 - dy} ${x0 + bw + dx},${y0 - dy} ${x0 + bw},${y0}" fill="color-mix(in srgb, ${x.color} 70%, white)"/>
+      <rect x="${x0}" y="${y0}" width="${bw}" height="${h}" fill="${x.color}"/>
+      <rect x="${x0 - 4}" y="${top - 10}" width="${bw + dx + 8}" height="${base - top + 70}" fill="transparent"/></g>
+      <text x="${x0 + bw / 2 + dx / 2}" y="${y0 - dy - 5}" text-anchor="middle" class="val">${usd0.format(x.value)}</text>
+      <text transform="translate(${x0 + bw / 2},${base + 12}) rotate(-35)" text-anchor="end" class="tick">${esc(x.label.length > 14 ? x.label.slice(0, 13) + '…' : x.label)}</text>`;
+  });
+  return { svg: svgEl(W, H, g, 'Spending by category, 3D bars'), note: 'Biggest categories this cycle. Tap a bar for the exact amount.',
+    table: [['Category', 'Spent'], ...sl.map(x => [x.label, money(x.value)])] };
+}
+
+function chartTrend() {
+  const cycles = lastCycles(6), d = state.data;
+  const spent = cycles.map(cs => round2(d.purchases.filter(p => inCycle(cs, p)).reduce((t, p) => t + Number(p.amount), 0)));
+  const contrib = cycles.map(cs => round2(Number(state.settings.cycle_income) + d.contributions.filter(c => c.date >= cs && c.date <= cycleEnd(cs)).reduce((t, c) => t + c.amount, 0)));
+  const W = 360, H = 230, left = 46, right = W - 84, top = 18, base = 190;
+  const max = niceMax(Math.max(...spent, ...contrib, 1));
+  const X = i => left + ((right - left) * i) / (cycles.length - 1), Y = v => base - ((base - top) * v) / max;
+  const pal = SERIES[isDarkSurface() ? 'dark' : 'light'];
+  let g = axisY(max, top, base, left, right);
+  g += cycles.map((cs, i) => `<text x="${X(i)}" y="${base + 16}" text-anchor="middle" class="tick">${shortMonth(cs)}</text>`).join('');
+  g += `<polyline points="${contrib.map((v, i) => `${X(i)},${Y(v)}`).join(' ')}" class="ln dashed" stroke="currentColor"/>`;
+  g += `<polyline points="${spent.map((v, i) => `${X(i)},${Y(v)}`).join(' ')}" class="ln" stroke="${pal[0]}"/>`;
+  g += spent.map((v, i) => `<circle cx="${X(i)}" cy="${Y(v)}" r="4.5" fill="${pal[0]}" class="pt"/><circle cx="${X(i)}" cy="${Y(v)}" r="16" fill="transparent"${tip(`${shortMonth(cycles[i])}: spent ${money(v)} of ${money(contrib[i])}`)}/>`).join('');
+  g += `<text x="${right + 6}" y="${Y(spent.at(-1)) + 4}" class="lbl" fill="${pal[0]}">Spent</text><text x="${right + 6}" y="${Y(contrib.at(-1)) + 4}" class="lbl muted-fill">Contribution</text>`;
+  return { svg: svgEl(W, H, g, 'Spending per cycle'), note: 'Total spent in each of the last 6 cycles, against what went into joint (dashed).',
+    table: [['Cycle', 'Spent', 'Contribution'], ...cycles.map((cs, i) => [`${fmtDate(cs)} – ${fmtDate(cycleEnd(cs))}`, money(spent[i]), money(contrib[i])])] };
+}
+
+function chartPace() {
+  const cs = state.cycleStart, ce = cycleEnd(cs), days = daysBetween(cs, ce) + 1, today = todayISO();
+  const lastDay = today < cs ? -1 : today > ce ? days - 1 : daysBetween(cs, today);
+  const byDay = new Array(days).fill(0);
+  for (const p of state.purchases) { const i = daysBetween(cs, p.purchase_date); if (i >= 0 && i < days) byDay[i] += Number(p.amount); }
+  let run = 0; const cum = byDay.map(v => (run = round2(run + v)));
+  const goal = cycleContribution();
+  const W = 360, H = 230, left = 46, right = W - 14, top = 18, base = 190;
+  const max = niceMax(Math.max(goal, ...cum, 1));
+  const X = i => left + ((right - left) * i) / (days - 1), Y = v => base - ((base - top) * v) / max;
+  const pal = SERIES[isDarkSurface() ? 'dark' : 'light'];
+  let g = axisY(max, top, base, left, right);
+  [0, Math.floor(days / 3), Math.floor((2 * days) / 3), days - 1].forEach(i => { g += `<text x="${X(i)}" y="${base + 16}" text-anchor="middle" class="tick">${fmtDate(addDays(cs, i))}</text>`; });
+  g += `<line x1="${X(0)}" y1="${Y(0)}" x2="${X(days - 1)}" y2="${Y(goal)}" class="ln dashed" stroke="currentColor"/>`;
+  if (lastDay >= 0) {
+    const pts = cum.slice(0, lastDay + 1).map((v, i) => `${X(i)},${Y(v)}`);
+    g += `<polygon points="${X(0)},${base} ${pts.join(' ')} ${X(lastDay)},${base}" fill="${pal[0]}" opacity=".14"/><polyline points="${pts.join(' ')}" class="ln" stroke="${pal[0]}"/>`;
+    g += `<circle cx="${X(lastDay)}" cy="${Y(cum[lastDay])}" r="5" fill="${pal[0]}" class="pt"/>`;
+    const even = round2((goal * (lastDay + 1)) / days), diff = round2(cum[lastDay] - even);
+    g += cum.slice(0, lastDay + 1).map((v, i) => `<rect x="${X(i) - (right - left) / days / 2}" y="${top}" width="${(right - left) / days}" height="${base - top}" fill="transparent"${tip(`${fmtDate(addDays(cs, i))}: ${money(v)} so far${byDay[i] ? ` (${money(byDay[i])} that day)` : ''}`)}/>`).join('');
+    var summary = diff > 0 ? `${money(diff)} ahead of an even pace` : `${money(-diff)} under an even pace`;
+  }
+  return { svg: svgEl(W, H, g, 'Spending through the cycle'), note: `Running total through the cycle; the dashed line spends ${money(goal)} evenly.${typeof summary === 'string' ? ' Right now: ' + summary + '.' : ''}`,
+    table: [['Day', 'That day', 'Running total'], ...cum.slice(0, Math.max(0, lastDay + 1)).map((v, i) => [fmtDate(addDays(cs, i)), money(byDay[i]), money(v)])] };
+}
+
+function chartWho() {
+  const cycles = lastCycles(6), who = payers(), d = state.data;
+  const rows = cycles.map(cs => who.map(w => round2(d.purchases.filter(p => p.payer === w && inCycle(cs, p)).reduce((t, p) => t + Number(p.amount), 0))));
+  const W = 360, H = 240, left = 46, right = W - 14, top = 14, base = 186;
+  const max = niceMax(Math.max(...rows.map(r => r.reduce((a, b) => a + Math.max(0, b), 0)), 1));
+  const slot = (right - left) / cycles.length, bw = Math.min(34, slot * 0.6);
+  let g = axisY(max, top, base, left, right);
+  rows.forEach((r, i) => {
+    let y = base; const x0 = left + slot * i + (slot - bw) / 2;
+    r.forEach((v, j) => {
+      if (v <= 0) return;
+      const h = ((base - top) * v) / max, gap = y < base ? 2 : 0;
+      g += `<rect x="${x0}" y="${y - h + gap}" width="${bw}" height="${Math.max(1, h - gap)}" fill="${colorOf(who[j])}" rx="${y === base ? 0 : 0}"${tip(`${shortMonth(cycles[i])} · ${who[j]}: ${money(v)}`)}/>`;
+      y -= h;
+    });
+    g += `<text x="${x0 + bw / 2}" y="${base + 16}" text-anchor="middle" class="tick">${shortMonth(cycles[i])}</text>`;
+  });
+  const legend = who.map(w => `<li><i style="background:${colorOf(w)}"></i><span class="lg-name">${esc(w)}</span></li>`).join('');
+  return { svg: `<ul class="legend row">${legend}</ul>` + svgEl(W, H, g, 'Who paid, per cycle'), note: 'How each cycle\'s spending splits between who paid. Tap a block for the amount.',
+    table: [['Cycle', ...who], ...cycles.map((cs, i) => [shortMonth(cs), ...rows[i].map(v => money(v))])] };
+}
+
+function renderCharts() {
+  const box = $('#chartBox'); if (!box || !state.data) return;
+  const kind = store.get('bc_chart') || 'pie';
+  $('#chartPick').innerHTML = CHARTS.map(([k, l]) => `<button type="button" class="${k === kind ? 'on' : ''}" data-chart="${k}" aria-pressed="${k === kind}">${l}</button>`).join('');
+  const c = { pie: chartPie, bars3d: chartBars3d, trend: chartTrend, pace: chartPace, who: chartWho }[kind]();
+  const cyc = `${fmtDate(state.cycleStart)} – ${fmtDate(cycleEnd(state.cycleStart))}`;
+  $('#chartTitle').textContent = { pie: 'Where it went', bars3d: 'Biggest categories', trend: 'Spending per cycle', pace: 'Pace this cycle', who: 'Who paid' }[kind];
+  $('#chartSub').textContent = kind === 'trend' || kind === 'who' ? `6 cycles to ${fmtDate(cycleEnd(state.cycleStart))}` : cyc;
+  box.innerHTML = c.svg || `<div class="empty">${esc(c.note)}</div>`;
+  $('#chartNote').textContent = c.svg ? c.note : '';
+  const showTable = !!store.get('bc_chart_table');
+  $('#chartTableBtn').textContent = showTable ? 'Hide table' : 'Show as table';
+  $('#chartTable').hidden = !showTable || !c.table.length;
+  $('#chartTable').innerHTML = c.table.length ? `<table><thead><tr>${c.table[0].map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${c.table.slice(1).map(r => `<tr>${r.map(v => `<td>${esc(String(v))}</td>`).join('')}</tr>`).join('')}</tbody></table>` : '';
+}
+function chartTip(e) {
+  const t = e.target.closest?.('[data-tip]'), tipEl = $('#chartTip');
+  if (!t) { tipEl.hidden = true; return; }
+  const wrap = $('#chartCard').getBoundingClientRect(), r = t.getBoundingClientRect();
+  tipEl.textContent = t.dataset.tip; tipEl.hidden = false;
+  const scale = wrap.width / ($('#chartCard').offsetWidth || wrap.width);
+  const x = (r.left + r.width / 2 - wrap.left) / scale, y = (r.top - wrap.top) / scale;
+  tipEl.style.left = Math.max(8, Math.min(x - tipEl.offsetWidth / 2, $('#chartCard').offsetWidth - tipEl.offsetWidth - 8)) + 'px';
+  tipEl.style.top = Math.max(4, y - tipEl.offsetHeight - 8) + 'px';
 }
 
 // ---------- Extra contributions (Manage) ----------
@@ -1190,7 +1363,6 @@ function openEntry(p = null) {
   $('#lockedNote').hidden = !locked;
   $('#lockedNote').textContent = locked ? `Paid back${t ? ' on ' + fmtDate(t.transfer_date) : ''}. Amount and payer are locked; undo that transfer under Manage to change them.` : '';
   $('#entryDialog').showModal(); updateLimitHint();
-  if (!p) setTimeout(() => $('#fAmount').focus(), 50);
 }
 async function saveEntry(e) {
   e.preventDefault();
@@ -1416,7 +1588,6 @@ function openPerson(name = null) {
     ? (p.email ? `Signed in as ${p.email}. Renaming updates all of ${p.name}'s entries, transfers and bills.` : `${p.name} hasn't signed in yet. Share the file with them, then they open the app and choose "Open the file shared with me".`)
     : 'They get their own "Owed back" card and show up in "Who paid". To use the app themselves, share the file with their Google email; they then open the app and choose "Open the file shared with me".';
   $('#personDialog').showModal();
-  setTimeout(() => $('#pName').focus(), 50);
 }
 async function savePersonForm(e) {
   e.preventDefault();
@@ -1465,7 +1636,6 @@ function openCatDialog(name) {
   $('#catMoveTo').innerHTML = '<option value="">Choose…</option>' + others.map(c => `<option>${esc(c)}</option>`).join('');
   $('#catMoveBtn').disabled = true;
   $('#catDialog').showModal();
-  setTimeout(() => { const i = $('#catName'); i.focus(); i.select(); }, 50);
 }
 async function saveCatDialog(e) {
   e.preventDefault();
@@ -1615,6 +1785,11 @@ function wireUI() {
   $('#themePlain').addEventListener('change', e => { window.setThemePlain(e.target.checked); renderThemes(); });
   $('#catEditForm').addEventListener('submit', saveCatDialog);
   $('#cDate').addEventListener('input', e => (e.target.dataset.touched = '1'));
+  $('#chartPick').addEventListener('click', e => { const b = e.target.closest('[data-chart]'); if (b) { store.set('bc_chart', b.dataset.chart); $('#chartTip').hidden = true; renderCharts(); } });
+  $('#chartTableBtn').addEventListener('click', () => { store.set('bc_chart_table', !store.get('bc_chart_table')); renderCharts(); });
+  $('#chartBox').addEventListener('pointerover', chartTip);
+  $('#chartBox').addEventListener('click', chartTip);
+  $('#chartBox').addEventListener('pointerleave', () => ($('#chartTip').hidden = true));
   $('#contribForm').addEventListener('submit', e => {
     e.preventDefault();
     const amount = parseMoney($('#cAmount').value), date = $('#cDate').value, note = $('#cNote').value;
@@ -1720,7 +1895,35 @@ function wireUI() {
   $('#fDesc').addEventListener('keydown', e => { if (e.key === 'Escape') hideSuggest(); });
   $('#descSuggest').addEventListener('pointerdown', e => e.preventDefault()); // keep the keyboard up while tapping a suggestion
   $('#descSuggest').addEventListener('click', e => { const b = e.target.closest('[data-sg]'); if (b) pickSuggest($('#descSuggest')._items[+b.dataset.sg]); });
-  $('#descToggle').addEventListener('click', () => { const box = $('#descSuggest'); if (box.hidden) { $('#fDesc').focus(); showSuggest(); } else hideSuggest(); });
+  $('#descToggle').addEventListener('click', () => {
+    const box = $('#descSuggest'), inp = $('#fDesc');
+    if (!box.hidden) return hideSuggest();
+    inp.inputMode = 'none'; inp.focus(); showSuggest(); // list only, no keyboard
+  });
+  // "What": a tap on the words (the typed name or the grey example text) brings up the keyboard;
+  // a tap anywhere else in the box only opens the list of names.
+  $('#fDesc').addEventListener('pointerdown', e => {
+    const inp = e.currentTarget, r = inp.getBoundingClientRect(), cs = getComputedStyle(inp);
+    const scale = r.width / (inp.offsetWidth || r.width);
+    const ctx = (textMeasure ||= document.createElement('canvas').getContext('2d'));
+    ctx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    const textW = (ctx.measureText(inp.value || inp.placeholder).width + parseFloat(cs.paddingLeft) + 14) * scale;
+    const onText = e.clientX - r.left <= textW;
+    if (document.activeElement !== inp) inp.inputMode = onText ? 'text' : 'none';
+    else if (onText && inp.inputMode === 'none') { e.preventDefault(); inp.inputMode = 'text'; inp.blur(); setTimeout(() => inp.focus(), 0); }
+  });
+  $('#fDesc').addEventListener('blur', e => { setTimeout(() => { if (document.activeElement !== e.target) e.target.inputMode = 'text'; }, 200); });
+  // Enter on the keyboard moves to the next typing field (and keeps the keyboard up); the last one just closes it.
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' || e.isComposing) return;
+    const el = e.target; if (!el.matches?.('dialog form input:not([type=checkbox]):not([type=radio]):not([type=date]):not([type=number]), dialog form input[type=number]')) return;
+    const form = el.closest('form');
+    const fields = [...form.querySelectorAll('input:not([type=checkbox]):not([type=radio]):not([type=date]):not([type=hidden]):not([disabled])')].filter(i => i.offsetParent && !i.readOnly);
+    const i = fields.indexOf(el); if (i < 0) return;
+    e.preventDefault();
+    if (el === $('#fDesc')) hideSuggest();
+    if (fields[i + 1]) { fields[i + 1].inputMode = fields[i + 1].getAttribute('inputmode') || 'text'; fields[i + 1].focus(); } else el.blur();
+  });
 
   $('#addRecurring').addEventListener('click', () => openRec());
   $('#recForm').addEventListener('submit', saveRec);
