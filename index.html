@@ -10,9 +10,9 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=44">
-  <link rel="stylesheet" href="themes.css?v=44">
-  <script src="themes.js?v=44"></script>
+  <link rel="stylesheet" href="styles.css?v=46">
+  <link rel="stylesheet" href="themes.css?v=46">
+  <script src="themes.js?v=46"></script>
 </head>
 <body data-view="home">
   <div id="wx" aria-hidden="true"></div>
@@ -32,21 +32,26 @@
     <div class="login-card">
       <h1>Set up Budget Crisis</h1>
       <div class="choice">
-        <h2>Starting fresh? (Matt)</h2>
-        <p class="muted small">Creates "Budget Crisis data.json" in your Drive. You can import your old sheet right after.</p>
+        <h2>Starting fresh?</h2>
+        <p class="muted small">Creates your own private "Budget Crisis data.json" in your Google Drive. Nobody else can see it unless you share it.</p>
         <div class="two">
-          <label>Matt's closing day <input id="setMattDay" type="number" min="1" max="31" inputmode="numeric" placeholder="e.g. 22"></label>
-          <label>Taylor's closing day <input id="setTaylorDay" type="number" min="1" max="31" inputmode="numeric" placeholder="e.g. 25"></label>
+          <label>Your name <input id="setMyName" maxlength="20" placeholder="e.g. Alex" autocomplete="given-name"></label>
+          <label>Your card's closing day <input id="setMyDay" type="number" min="1" max="31" inputmode="numeric" placeholder="e.g. 22"></label>
+        </div>
+        <div class="two">
+          <label>Partner's name <span class="muted small">(optional)</span> <input id="setOtherName" maxlength="20" placeholder="e.g. Sam" autocomplete="off"></label>
+          <label>Their closing day <input id="setOtherDay" type="number" min="1" max="31" inputmode="numeric" placeholder="e.g. 25"></label>
         </div>
         <label>Joint contribution per cycle <input id="setIncome" inputmode="decimal" placeholder="$0.00" autocomplete="off"></label>
-        <label>Share it with (optional) <input id="shareEmail" type="email" placeholder="Taylor's Google email" autocomplete="off"></label>
+        <label>Share it with <span class="muted small">(optional)</span> <input id="shareEmail" type="email" placeholder="Partner's Google email" autocomplete="off"></label>
         <button id="createBtn" class="btn primary">Start a new Budget Crisis file</button>
       </div>
       <div class="choice">
-        <h2>Someone shared it with you? (Taylor)</h2>
+        <h2>Someone shared their file with you?</h2>
         <p class="muted small">Pick "Budget Crisis data.json" from your Drive. You only do this once.</p>
         <button id="openSharedBtn" class="btn">Open the file shared with me</button>
       </div>
+      <button id="onboardBack" class="btn small" hidden>Back to the app</button>
     </div>
   </section>
 
@@ -80,7 +85,7 @@
           <button data-go="data">Data</button>
           <button data-go="manage">Manage</button>
         </nav>
-        <button id="refresh" class="icon-btn" aria-label="Refresh">↻</button>
+        <button id="calcBtn" class="icon-btn" aria-label="Calculator" title="Calculator"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="2.5" width="14" height="19" rx="2.5"/><rect x="8" y="5.5" width="8" height="4" rx="1"/><path d="M8.5 13h.01M12 13h.01M15.5 13h.01M8.5 16.5h.01M12 16.5h.01M15.5 16.5v2.5"/></svg></button>
         <button class="icon-btn gear" data-go="settings" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
       </div>
     </header>
@@ -191,7 +196,7 @@
         </details>
         <details class="card section" data-sec="limits">
           <summary><h2>Spending limits</h2><span id="limitCount" class="muted small"></span></summary>
-          <p class="muted small">Soft limits per budget cycle, everyone combined. Leave a box empty for no limit. Getting close starts at 80%; bills still to come show lighter. "Ignore this cycle" turns off a category's warnings until the next cycle.</p>
+          <p class="muted small">Soft limits per budget cycle, everyone combined. Leave a box empty for no limit. Getting close starts at 80%; bills still to come show lighter. "Ignore this cycle" turns off a category's warnings until the next cycle; "Ignore always" until you turn it back on.</p>
           <div id="limitList" class="limit-list"></div>
         </details>
         <details class="card section" data-sec="transfers" open>
@@ -250,6 +255,15 @@
 
         <details class="card section" data-sec="data">
           <summary><h2>Your data</h2></summary>
+          <div class="file-box">
+            <div class="file-name">Data file: <b>Budget Crisis data.json</b></div>
+            <div class="muted small" id="fileInfo">Checking…</div>
+            <div class="row-btns">
+              <a id="fileOpen" class="btn small" target="_blank" rel="noopener">Show in Drive</a>
+              <button type="button" id="fileSwitch" class="btn small">Switch file…</button>
+              <button type="button" id="fileNew" class="btn small">Start a new file</button>
+            </div>
+          </div>
           <p class="muted small" id="backupStatus"></p>
           <div class="row-btns">
             <button id="importBtn" class="btn">Import from CSV</button>
@@ -262,7 +276,7 @@
 
         <details class="card section" data-sec="share">
           <summary><h2>Share this app</h2></summary>
-          <p class="muted small">Scan with another phone's camera to open Budget Crisis. They'll still need the data file shared with them (Manage › People).</p>
+          <p class="muted small">Scan with another phone's camera to open Budget Crisis. Sharing the app shares none of your data: each household signs in with its own Google account and gets its own private file. To let someone into <i>your</i> numbers, add them under Manage › People.</p>
           <div class="share-box">
             <div id="shareQR" class="share-qr"></div>
             <div class="share-side">
@@ -382,6 +396,28 @@
   </dialog>
 
   <!-- ===== Person form ===== -->
+  <dialog id="calcDialog" class="sheet small-sheet calc-sheet" aria-label="Calculator">
+    <div class="sheet-head">
+      <h2>Calculator</h2>
+      <button type="button" class="icon-btn" data-close aria-label="Close">✕</button>
+    </div>
+    <div class="calc-screen" aria-live="polite">
+      <div id="calcExpr" class="calc-expr"></div>
+      <div id="calcOut" class="calc-out">0</div>
+    </div>
+    <div class="calc-keys" id="calcKeys">
+      <button type="button" data-k="C" class="k-fn">C</button><button type="button" data-k="back" class="k-fn" aria-label="Delete">⌫</button><button type="button" data-k="%" class="k-fn">%</button><button type="button" data-k="÷" class="k-op">÷</button>
+      <button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="×" class="k-op">×</button>
+      <button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="−" class="k-op">−</button>
+      <button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k="+" class="k-op">+</button>
+      <button type="button" data-k="neg" aria-label="Plus or minus">±</button><button type="button" data-k="0">0</button><button type="button" data-k=".">.</button><button type="button" data-k="=" class="k-eq">=</button>
+    </div>
+    <div class="calc-actions"><button type="button" id="calcToEntry" class="btn small">Add as entry</button></div>
+    <div class="calc-hist-head"><h3>History</h3><span id="calcCount" class="muted small"></span></div>
+    <ul id="calcHist" class="calc-hist"></ul>
+    <button type="button" id="calcMore" class="btn small" hidden>Show more</button>
+  </dialog>
+
   <dialog id="catDialog" class="sheet small-sheet">
     <form id="catEditForm" method="dialog">
       <div class="sheet-head">
@@ -441,6 +477,26 @@
 
   <script type="application/json" id="changelog">
 [
+ [
+  "12/17/26",
+  "1.46",
+  [
+   "Settings › Your data now shows which data file is in use, with Show in Drive, Switch file… and Start a new file",
+   "Setup no longer has names built in: new people enter their own names, so the app can be shared with anyone",
+   "Share this app now explains that sharing the app shares none of your data"
+  ]
+ ],
+ [
+  "12/17/26",
+  "1.45",
+  [
+   "Added a calculator (icon at the top left) with history that's kept in the shared Drive file",
+   "Spending limits can be ignored always, not just for one cycle",
+   "Removed the refresh button; the app still checks for changes every 45 seconds and whenever you switch back to it",
+   "Theme fix: the rounded console shapes moved from Star Walk to Star Walk Computer, which was the one meant; Star Walk is back to how it was",
+   "Winter and FrostyWheat snow and Box 720 now match the Theme Kit's latest versions"
+  ]
+ ],
  [
   "12/17/26",
   "1.44",
@@ -530,10 +586,10 @@
  ]
 ]
 </script>
-  <script src="config.js?v=44"></script>
+  <script src="config.js?v=46"></script>
   <script src="https://accounts.google.com/gsi/client" async></script>
-  <script src="themes-fx.js?v=44"></script>
-  <script src="qrcode.js?v=44" defer></script>
-  <script src="app.js?v=44"></script>
+  <script src="themes-fx.js?v=46"></script>
+  <script src="qrcode.js?v=46" defer></script>
+  <script src="app.js?v=46"></script>
 </body>
 </html>

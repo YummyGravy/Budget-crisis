@@ -30,7 +30,7 @@ const CATEGORY_RULES = [
   ['Fun', ['movie', 'concert', 'game', 'liquor', 'wine', 'brewery']],
 ];
 
-const APP_VERSION = '1.44'; // bump with each release (matches the ?v= number in index.html)
+const APP_VERSION = '1.46'; // bump with each release (matches the ?v= number in index.html)
 // ---------- Setup ----------
 const byName = (a, b) => String(a).localeCompare(String(b), undefined, { sensitivity: 'base' });
 const $ = (s, el = document) => el.querySelector(s);
@@ -40,7 +40,7 @@ const state = {
   me: null, email: '', settings: null, data: null, fileId: null, version: null, owner: null, sync: 'ok',
   cycleStart: null,          // ISO date of selected cycle start
   purchases: [],             // selected cycle
-  open: [],                  // all unsettled Matt/Taylor purchases
+  open: [],                  // all unsettled purchases on people's own cards
   transfers: [], recurring: [],
   catMemory: new Map(),      // description (lower) → last category
   descriptions: [],
@@ -319,9 +319,9 @@ function normalize(d) {
   d = d && typeof d === 'object' ? d : {};
   d.app = 'budget-crisis'; d.version = 1;
   d.settings = { ...DEFAULT_SETTINGS, ...(d.settings || {}) };
-  // People used to be {Matt: email, Taylor: email} with closing days in settings.
+  // People used to be {name: email, ...} with closing days in settings.
   if (!Array.isArray(d.people)) {
-    const old = d.people && typeof d.people === 'object' ? d.people : { Matt: '', Taylor: '' };
+    const old = d.people && typeof d.people === 'object' ? d.people : {};
     d.people = Object.keys(old).map((name, i) => ({
       name, email: old[name] || '', color: PALETTE[i % PALETTE.length],
       closing_day: Number(d.settings[name.toLowerCase() + '_closing_day']) || 28,
@@ -340,7 +340,8 @@ function normalize(d) {
   d.purchases = Array.isArray(d.purchases) ? d.purchases : [];
   d.transfers = Array.isArray(d.transfers) ? d.transfers : [];
   d.recurring = Array.isArray(d.recurring) ? d.recurring : [];
-  d.contributions = Array.isArray(d.contributions) ? d.contributions : []; // extra money put into joint, on top of the usual amount
+  d.contributions = Array.isArray(d.contributions) ? d.contributions : [];
+  d.calc_history = Array.isArray(d.calc_history) ? d.calc_history : []; // calculator history, kept for good // extra money put into joint, on top of the usual amount
   return d;
 }
 function newFileData(settings, starters) { return normalize({ settings, people: starters }); }
@@ -411,6 +412,9 @@ const ops = {
     if (!(row.day_of_month >= 1 && row.day_of_month <= 31)) throw new Error('Day must be 1–31.');
     if (r.id) Object.assign(findIn(d.recurring, r.id, 'That bill'), row);
     else d.recurring.push({ id: newId(), ...row, start_date: r.start_date || todayISO() });
+  },
+  addCalc(d, row, by) {
+    d.calc_history.push({ id: newId(), expr: String(row.expr).slice(0, 200), result: Number(row.result), by, at: nowIso() });
   },
   addContribution(d, row, by) {
     const amount = round2(Number(row.amount));
@@ -499,10 +503,11 @@ const ops = {
   },
   removeCategory(d, name) { d.settings.categories = d.settings.categories.filter(c => c !== name); delete d.settings.limits[name]; delete d.settings.limit_ignored[name]; },
   // Skip a category's limit for one budget cycle (no warnings); it comes back by itself next cycle.
-  ignoreLimit(d, cat, cycleStart, on) {
+  // forever: the limit stays set but never warns, until turned back on.
+  ignoreLimit(d, cat, cycleStart, on, forever = false) {
     const ig = d.settings.limit_ignored;
-    for (const k of Object.keys(ig)) if (ig[k] < cycleStart && k !== cat) delete ig[k]; // tidy old ones
-    if (on) ig[cat] = cycleStart; else if (ig[cat] === cycleStart) delete ig[cat];
+    for (const k of Object.keys(ig)) if (ig[k] !== 'forever' && ig[k] < cycleStart && k !== cat) delete ig[k]; // tidy old ones
+    if (on) ig[cat] = forever ? 'forever' : cycleStart; else delete ig[cat];
   },
   // Soft spending limit for a category, per budget cycle, everyone combined. 0 / empty clears it.
   setLimit(d, cat, amount) {
@@ -598,7 +603,7 @@ function savePending() { store.set(LS.pending, state.pending); }
 function dropJob(job) { state.pending = state.pending.filter(j => j !== job); savePending(); }
 function savingUI() {
   const n = state.pending.length;
-  $('#refresh')?.classList.toggle('saving', n > 0 && state.saving);
+  document.querySelector('.topbar')?.classList.toggle('saving', n > 0 && !!state.saving); // small spinner beside the dates
   const b = $('#syncBanner'); if (!b) return;
   const waiting = n > 0 && !state.saving;
   if (waiting || state.sync === 'signedout' || state.sync === 'offline') {
@@ -794,11 +799,18 @@ async function createNewFile(btn) {
   const tok = getToken(true);
   const email = $('#shareEmail').value.trim();
   if (email && !/^\S+@\S+\.\S+$/.test(email)) return toast('That email doesn\'t look right.', true);
-  const income = parseMoney($('#setIncome').value), mc = Number($('#setMattDay').value), tc = Number($('#setTaylorDay').value);
+  const income = parseMoney($('#setIncome').value);
+  const myName = $('#setMyName').value.trim().replace(/\s+/g, ' '), mc = Number($('#setMyDay').value);
+  const otherName = $('#setOtherName').value.trim().replace(/\s+/g, ' '), tc = Number($('#setOtherDay').value);
+  if (!myName) return toast('Enter your name.', true);
+  if (!(mc >= 1 && mc <= 31)) return toast('Your closing day must be 1–31.', true);
+  if (otherName && !(tc >= 1 && tc <= 31)) return toast('Their closing day must be 1–31.', true);
+  if (otherName && otherName.toLowerCase() === myName.toLowerCase()) return toast('Use two different names.', true);
+  if ([myName, otherName].some(n => n && n.toLowerCase() === JOINT.toLowerCase())) return toast(`"${JOINT}" is the shared account; pick another name.`, true);
   if (!Number.isFinite(income) || income < 0) return toast('Enter the joint contribution per cycle.', true);
-  if (!(mc >= 1 && mc <= 31) || !(tc >= 1 && tc <= 31)) return toast('Closing days must be 1–31.', true);
   const settings = { cycle_income: income, cycle_start_day: mc >= 28 ? 1 : mc + 1 };
-  const starters = [{ name: 'Matt', email: '', closing_day: mc, color: PALETTE[0] }, { name: 'Taylor', email: '', closing_day: tc, color: PALETTE[1] }];
+  const starters = [{ name: myName, email: state.email || '', closing_day: mc, color: PALETTE[0] }];
+  if (otherName) starters.push({ name: otherName, email: '', closing_day: tc, color: PALETTE[1] });
   btn.disabled = true; btn.textContent = 'Creating…';
   try {
     await tok;
@@ -809,6 +821,31 @@ async function createNewFile(btn) {
     await connect();
   } catch (e) { toast(friendlyError(e), true); }
   finally { btn.disabled = false; btn.textContent = 'Start a new Budget Crisis file'; }
+}
+// ---------- Which data file this phone uses (Settings › Your data) ----------
+async function renderFileInfo() {
+  if (!state.fileId) return;
+  $('#fileOpen').href = `https://drive.google.com/file/d/${encodeURIComponent(state.fileId)}/view`;
+  try {
+    const m = await (await gfetch(`${DRIVE}/files/${state.fileId}?fields=name,modifiedTime,owners(emailAddress,displayName)&supportsAllDrives=true`)).json();
+    const owner = m.owners?.[0], mine = owner?.emailAddress?.toLowerCase() === state.email;
+    const when = new Date(m.modifiedTime);
+    const saved = isNaN(when) ? '' : ` · last saved ${when.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}, ${when.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`;
+    $('#fileInfo').textContent = `${mine ? 'Yours' : `Shared by ${owner?.displayName || owner?.emailAddress || 'someone'}`}${saved}`;
+  } catch { $('#fileInfo').textContent = 'Couldn\'t reach Drive just now.'; }
+}
+async function switchDataFile() {
+  if (state.pending.length) return toast('Wait for your changes to finish saving first.', true);
+  if (!(await confirmBox('Switch data file?', 'Pick another Budget Crisis file from Drive. This phone will use that one from now on. The current file isn\'t changed or deleted.', 'Choose file'))) return;
+  try {
+    const id = await pickSharedFile();
+    if (!id) return;
+    if (id === state.fileId) return toast('That\'s the file you\'re already using.');
+    state.fileId = id; store.set(LS.file, id); store.del(LS.cache);
+    state.me = null; state.version = null;
+    await connect();
+    if (state.me) { go('settings'); toast('Switched data file'); }
+  } catch (e) { toast(friendlyError(e), true); }
 }
 async function openShared(btn) {
   btn.disabled = true;
@@ -846,6 +883,7 @@ function render() {
   if (!state.data) return;
   renderCycleNav(); renderReminders(); renderOwed(); renderSummary(); renderBiggest(); renderCats();
   renderEntries(); renderTransfers(); renderRecurring(); renderSettings(); renderContributions();
+  if ($('#calcDialog')?.open) renderCalcHist();
   if (document.body.dataset.view === 'data') renderCharts();
 }
 
@@ -1176,9 +1214,11 @@ function limitStatus(cat, cs = state.cycleStart) {
   const limit = Number(limits()[cat]) || 0;
   const spent = catSpentIn(cat, cs);
   const coming = cs === state.cycleStart ? round2(sum(upcomingRecurring().filter(r => r.category === cat))) : 0;
-  const ignored = !!limit && (state.settings.limit_ignored || {})[cat] === cs;
+  const igv = (state.settings.limit_ignored || {})[cat];
+  const ignored = !!limit && (igv === cs || igv === 'forever');
+  const ignoredForever = !!limit && igv === 'forever';
   const level = !limit ? 'none' : ignored ? 'ignored' : spent > limit ? 'over' : spent >= limit * NEAR ? 'near' : spent + coming > limit ? 'expected' : 'ok';
-  return { cat, limit, spent, coming, level, ignored, left: round2(limit - spent) };
+  return { cat, limit, spent, coming, level, ignored, ignoredForever, left: round2(limit - spent) };
 }
 const pctOf = (x, limit) => Math.round((x / limit) * 100);
 
@@ -1191,14 +1231,16 @@ function renderLimits() {
     const st = limitStatus(c);
     const fill = st.limit ? Math.min(100, (st.spent / st.limit) * 100) : 0;
     const exp = st.limit ? Math.min(100 - fill, (st.coming / st.limit) * 100) : 0;
-    const note = !st.limit ? `${money(st.spent)} this cycle` : st.ignored ? `${money(st.spent)} · ignored for this cycle, back next cycle`
+    const note = !st.limit ? `${money(st.spent)} this cycle` : st.ignoredForever ? `${money(st.spent)} · ignored always, no warnings` : st.ignored ? `${money(st.spent)} · ignored for this cycle, back next cycle`
       : st.level === 'over' ? `${money(st.spent)} · ${money(-st.left)} over`
       : `${money(st.spent)} · ${money(st.left)} left${st.coming ? ` · ${money(st.coming)} in bills to come` : ''}`;
     return `<div class="limit-row ${st.level}">
       <div class="lr-top"><span class="lr-name">${esc(c)}</span>
         <label class="lr-amt"><span>$</span><input data-limit="${esc(c)}" inputmode="decimal" placeholder="No limit" value="${st.limit ? st.limit : ''}" aria-label="Limit for ${esc(c)}"></label></div>
       ${st.limit ? `<div class="track"><i style="width:${fill}%"></i><b style="width:${exp}%"></b></div>` : ''}
-      <div class="lr-bottom"><div class="lr-note">${note}</div>${st.limit ? `<button type="button" class="btn small lr-ignore ${st.ignored ? 'on' : ''}" data-ignore="${esc(c)}" aria-pressed="${st.ignored}">${st.ignored ? 'Ignored · undo' : 'Ignore this cycle'}</button>` : ''}</div></div>`;
+      <div class="lr-bottom"><div class="lr-note">${note}</div>${!st.limit ? '' : st.ignored
+        ? `<button type="button" class="btn small lr-ignore on" data-ignore="${esc(c)}" data-mode="off">${st.ignoredForever ? 'Ignored always · undo' : 'Ignored · undo'}</button>`
+        : `<span class="lr-btns"><button type="button" class="btn small lr-ignore" data-ignore="${esc(c)}" data-mode="cycle">Ignore this cycle</button><button type="button" class="btn small lr-ignore" data-ignore="${esc(c)}" data-mode="forever">Ignore always</button></span>`}</div></div>`;
   }).join('');
 }
 function saveLimitInput(inp) {
@@ -1215,7 +1257,8 @@ function updateLimitHint() {
   const cat = $('#fCat').value, limit = Number(limits()[cat]) || 0;
   if (!limit) { el.hidden = true; return; }
   const date = $('#fDate').value || todayISO(), cs = cycleStartFor(date);
-  if ((state.settings.limit_ignored || {})[cat] === cs) { el.hidden = false; el.className = 'limit-hint ok'; el.textContent = `${cat}'s limit is ignored this cycle.`; return; }
+  { const igv = (state.settings.limit_ignored || {})[cat];
+    if (igv === cs || igv === 'forever') { el.hidden = false; el.className = 'limit-hint ok'; el.textContent = `${cat}'s limit is ignored${igv === 'forever' ? '' : ' this cycle'}.`; return; } }
   const before = catSpentIn(cat, cs, state.editing?.id);
   let amt = parseMoney($('#fAmount').value) || 0; if ($('#fRefund').checked) amt = -amt;
   const after = round2(before + amt), left = round2(limit - after);
@@ -1258,7 +1301,7 @@ function renderEntries() {
   $('#catLimitBar').hidden = !(lim && lim.limit);
   if (lim && lim.limit) {
     $('#catLimitBar').className = 'cat-limit-bar ' + lim.level;
-    $('#catLimitBar').textContent = lim.ignored ? `${lim.cat}: ${money(lim.spent)} · limit ignored this cycle` : lim.level === 'over' ? `${lim.cat}: ${money(lim.spent)} of ${money(lim.limit)} · ${money(-lim.left)} over`
+    $('#catLimitBar').textContent = lim.ignored ? `${lim.cat}: ${money(lim.spent)} · limit ignored${lim.ignoredForever ? '' : ' this cycle'}` : lim.level === 'over' ? `${lim.cat}: ${money(lim.spent)} of ${money(lim.limit)} · ${money(-lim.left)} over`
       : `${lim.cat}: ${money(lim.spent)} of ${money(lim.limit)} · ${money(lim.left)} left${lim.coming ? ` · ${money(lim.coming)} in bills to come` : ''}`;
   }
   $('#fWho').classList.toggle('on', state.filter !== 'All'); $('#fCatSel').classList.toggle('on', state.cat !== 'All');
@@ -1729,6 +1772,111 @@ function renderUpdateLog() {
       <ul>${lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul></div>`).join('');
 }
 
+// ---------- Calculator ----------
+// Keys build an expression like "12+30×2"; = works it out (× ÷ before + −), and saves it to the history.
+// "%" after a number: on its own it's /100; after + or − it's a percent of what came before (200 + 10% = 220).
+const calc = { expr: '', fresh: false, shown: 60 };
+const OPS = '+−×÷';
+function calcEval(src) {
+  const t = src.match(/\d*\.?\d+|[+−×÷%()]|-/g) || []; let i = 0;
+  const peek = () => t[i], next = () => t[i++];
+  function factor() {
+    let sign = 1; while (peek() === '−' || peek() === '-') { next(); sign = -sign; }
+    const n = next(); if (n === undefined || isNaN(Number(n))) throw new Error('Incomplete');
+    let v = sign * Number(n), pct = false;
+    if (peek() === '%') { next(); v /= 100; pct = true; }
+    return { v, pct };
+  }
+  function term() {
+    let a = factor(); const single = () => a;
+    while (peek() === '×' || peek() === '÷') {
+      const op = next(), b = factor();
+      if (op === '÷' && b.v === 0) throw new Error("Can't divide by 0");
+      a = { v: op === '×' ? a.v * b.v : a.v / b.v, pct: false };
+    }
+    return single();
+  }
+  let a = term().v;
+  while (peek() === '+' || peek() === '−') {
+    const op = next(), b = term(), v = b.pct ? a * b.v : b.v;
+    a = op === '+' ? a + v : a - v;
+  }
+  if (i < t.length) throw new Error('Incomplete');
+  return Math.round(a * 1e10) / 1e10;
+}
+const calcFmt = n => n.toLocaleString('en-US', { maximumFractionDigits: 10 });
+const prettyExpr = e => e.replace(/\d*\.?\d+/g, m => (m.includes('.') ? m.replace(/^(\d+)/, d => Number(d).toLocaleString('en-US')) : Number(m).toLocaleString('en-US')));
+function calcShow(out) {
+  $('#calcExpr').textContent = calc.fresh ? $('#calcExpr').textContent : prettyExpr(calc.expr);
+  let live = out;
+  if (live === undefined) { try { live = calc.expr && !OPS.includes(calc.expr.slice(-1)) ? calcFmt(calcEval(calc.expr)) : ''; } catch { live = ''; } }
+  $('#calcOut').textContent = live || (calc.expr ? prettyExpr(calc.expr) : '0');
+}
+// The number being typed at the end of the expression.
+const lastNum = () => (calc.expr.match(/(−?)(\d*\.?\d*)%?$/) || ['', '', ''])[0];
+function calcKey(k) {
+  if (calc.fresh && /^[\d.]$/.test(k)) { calc.expr = ''; }
+  if (calc.fresh) { calc.fresh = false; $('#calcExpr').textContent = ''; }
+  const e = calc.expr, last = e.slice(-1);
+  if (/^\d$/.test(k)) calc.expr = (last === '%' ? e + '×' : e) + k;
+  else if (k === '.') { const n = lastNum(); if (!n.includes('.')) calc.expr = e + (/\d$/.test(e) ? '.' : '0.'); }
+  else if (OPS.includes(k)) {
+    if (!e) { if (k === '−') calc.expr = '−'; }
+    else if (OPS.includes(last)) calc.expr = e.slice(0, -1) + k;
+    else calc.expr = e + k;
+  }
+  else if (k === '%') { if (/\d$/.test(e)) calc.expr = e + '%'; }
+  else if (k === 'neg') {
+    const m = e.match(/(^|[+−×÷])(−?)(\d*\.?\d+%?)$/);
+    if (m) calc.expr = e.slice(0, e.length - m[2].length - m[3].length) + (m[2] ? '' : '−') + m[3];
+  }
+  else if (k === 'back') calc.expr = e.slice(0, -1);
+  else if (k === 'C') { calc.expr = ''; $('#calcExpr').textContent = ''; }
+  else if (k === '=') return calcEquals();
+  calcShow();
+}
+function calcEquals() {
+  const e = calc.expr.replace(/[+−×÷]$/, '');
+  if (!e) return;
+  let r; try { r = calcEval(e); } catch (err) { $('#calcOut').textContent = err.message === "Can't divide by 0" ? err.message : 'Finish the sum first'; return; }
+  $('#calcExpr').textContent = prettyExpr(e) + ' =';
+  calc.expr = String(r).replace('-', '−'); calc.fresh = true;
+  $('#calcOut').textContent = calcFmt(r);
+  if (/[+−×÷%]/.test(e.replace(/^−/, ''))) act('addCalc', { expr: e, result: r }, state.me); // only real sums go in the history
+}
+function renderCalcHist() {
+  const all = [...(state.data?.calc_history || [])].reverse();
+  $('#calcCount').textContent = all.length ? `${all.length} saved` : '';
+  const shown = all.slice(0, calc.shown);
+  $('#calcHist').innerHTML = shown.length ? shown.map(h => `<li><button type="button" data-calc="${h.id}">
+      <span class="ch-expr">${esc(prettyExpr(h.expr))} =</span><span class="ch-res money">${esc(calcFmt(h.result))}</span>
+      <span class="ch-meta muted small">${fmtDate(h.at.slice(0, 10))}${h.by && h.by !== state.me ? ' · ' + esc(h.by) : ''}</span></button></li>`).join('')
+    : '<li class="empty muted small">Sums you work out show here, and stay here.</li>';
+  $('#calcMore').hidden = all.length <= calc.shown;
+}
+function openCalc() { calc.shown = 60; renderCalcHist(); calcShow(); $('#calcDialog').showModal(); }
+function wireCalc() {
+  $('#calcBtn').addEventListener('click', openCalc);
+  $('#calcKeys').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) calcKey(b.dataset.k); });
+  $('#calcHist').addEventListener('click', e => {
+    const b = e.target.closest('[data-calc]'); if (!b) return;
+    const h = state.data.calc_history.find(x => x.id === b.dataset.calc); if (!h) return;
+    calc.expr = String(h.result).replace('-', '−'); calc.fresh = true; $('#calcExpr').textContent = prettyExpr(h.expr) + ' ='; calcShow(calcFmt(h.result));
+  });
+  $('#calcMore').addEventListener('click', () => { calc.shown += 100; renderCalcHist(); });
+  $('#calcToEntry').addEventListener('click', () => {
+    let v; try { v = calc.expr ? calcEval(calc.expr.replace(/[+−×÷]$/, '')) : 0; } catch { v = 0; }
+    $('#calcDialog').close(); openEntry();
+    if (v) $('#fAmount').value = Math.abs(v).toFixed(2);
+    $('#fRefund').checked = v < 0; updateLimitHint();
+  });
+  $('#calcDialog').addEventListener('keydown', e => {
+    const map = { '*': '×', 'x': '×', '/': '÷', '-': '−', '+': '+', Enter: '=', '=': '=', Backspace: 'back', Escape: null, Delete: 'C', '%': '%', '.': '.', ',': '.' };
+    const k = /^\d$/.test(e.key) ? e.key : map[e.key];
+    if (k) { e.preventDefault(); calcKey(k); }
+  });
+}
+
 // ---------- Share this app ----------
 const appUrl = () => location.origin + location.pathname.replace(/index\.html$/, '');
 function renderShareQR() {
@@ -1862,9 +2010,10 @@ function wireUI() {
   }, true);
   $('#limitList').addEventListener('click', e => {
     const b = e.target.closest('[data-ignore]'); if (!b) return;
-    const cat = b.dataset.ignore, on = b.getAttribute('aria-pressed') !== 'true';
+    const cat = b.dataset.ignore, mode = b.dataset.mode, on = mode !== 'off';
     const label = state.cycleStart === cycleStartFor(todayISO()) ? 'this cycle' : `the ${fmtDate(state.cycleStart)} cycle`;
-    if (act('ignoreLimit', cat, state.cycleStart, on)) toast(on ? `${cat} limit ignored for ${label}` : `${cat} limit back on`);
+    if (act('ignoreLimit', cat, state.cycleStart, on, mode === 'forever'))
+      toast(mode === 'forever' ? `${cat} limit ignored always` : on ? `${cat} limit ignored for ${label}` : `${cat} limit back on`);
   });
   $('#limitList').addEventListener('keydown', e => { const i = e.target.closest('[data-limit]'); if (i && e.key === 'Enter') { e.preventDefault(); i.blur(); } });
   $('#fPayerOpts').addEventListener('change', syncPaidRow);
@@ -1910,6 +2059,15 @@ function wireUI() {
   $('#syncBtn').addEventListener('click', e => continueWithGoogle(e.currentTarget));
   $('#createBtn').addEventListener('click', e => createNewFile(e.currentTarget));
   $('#openSharedBtn').addEventListener('click', e => openShared(e.currentTarget));
+  $('#onboardBack').addEventListener('click', () => { if (state.fileId && state.data) { show('app'); go('settings'); } });
+  $$('#settings details[data-sec="data"]').forEach(d => d.addEventListener('toggle', () => d.open && renderFileInfo()));
+  $('#fileSwitch').addEventListener('click', switchDataFile);
+  $('#fileNew').addEventListener('click', async () => {
+    if (state.pending.length) return toast('Wait for your changes to finish saving first.', true);
+    if (!(await confirmBox('Start a new file?', 'This phone will set up a brand-new, empty data file. Your current file stays in Drive untouched, and you can switch back to it any time with "Switch file…".', 'Start new'))) return;
+    ['#setMyName', '#setMyDay', '#setOtherName', '#setOtherDay', '#setIncome', '#shareEmail'].forEach(s => ($(s).value = ''));
+    $('#onboardBack').hidden = false; show('onboard');
+  });
   $('#signOut').addEventListener('click', async () => {
     const tok = getToken(true); // still inside the tap, in case saving needs a sign-in
     if (state.pending.length) await flush(tok); // save anything still waiting first
@@ -1919,7 +2077,7 @@ function wireUI() {
       : 'Your data stays in Drive. You\'ll sign in with Google again next time.';
     if (await confirmBox('Sign out on this phone?', text, n ? 'Sign out anyway' : 'Sign out')) signOutDevice();
   });
-  $('#refresh').addEventListener('click', () => (tokenValid() ? refresh({ post: true }) : continueWithGoogle(null)));
+  wireCalc();
 
   $$('[data-go]').forEach(b => b.addEventListener('click', () => go(b.dataset.go)));
   matchMedia('(min-width: 720px)').addEventListener('change', () => go(document.body.dataset.view));

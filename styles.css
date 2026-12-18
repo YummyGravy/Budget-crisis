@@ -233,7 +233,6 @@ dialog.sheet form { display: grid; gap: 12px; padding: 18px; }
   background: var(--warn-soft); color: var(--warn); padding: 8px 14px; font-size: 13.5px; font-weight: 550;
 }
 .sync-banner .btn { flex: none; }
-#refresh { font-size: 19px; }
 a { color: var(--accent); font-weight: 600; }
 
 /* ---------- Collapsible sections ---------- */
@@ -384,7 +383,9 @@ html { interpolate-size: allow-keywords; }
 }
 
 /* Background save: the refresh icon spins while changes are being written */
-#refresh.saving { animation: bcspin .9s linear infinite; pointer-events: none; }
+/* Saving: a small spinner beside the dates while changes are written to Drive */
+.topbar .cycle-nav { position: relative; }
+.topbar.saving .cycle-nav::after { content: ''; position: absolute; right: -10px; top: 50%; width: 9px; height: 9px; margin-top: -5px; border: 2px solid var(--accent); border-right-color: transparent; border-radius: 50%; animation: bcspin .8s linear infinite; }
 @keyframes bcspin { to { transform: rotate(360deg); } }
 
 /* Entry filters: Name and Category dropdowns, then search */
@@ -479,7 +480,7 @@ dialog.sheet input, dialog.sheet select, dialog.sheet textarea { max-width: 100%
   .topbar .brand { display: none; }
   .topbar .top-actions { display: contents; }
   .topbar .tabs-top { display: none; }
-  .topbar #refresh { grid-column: 1; grid-row: 1; justify-self: start; }
+  .topbar #calcBtn { grid-column: 1; grid-row: 1; justify-self: start; }
   .topbar .cycle-nav { grid-column: 2; grid-row: 1; justify-self: center; margin: 0; max-width: 100%; }
   .topbar .gear { grid-column: 3; grid-row: 1; justify-self: end; }
 }
@@ -661,3 +662,29 @@ details.owed:not([open]) { align-self: start; }
 .log-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 4px; }
 .log-day ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 13.5px; line-height: 1.4; }
 .log-day:not(.latest) ul { color: var(--muted); }
+
+/* ---------- Calculator ---------- */
+.calc-sheet { width: min(420px, calc(100vw / var(--z, 1) - 24px)); }
+.calc-screen { background: var(--soft); border-radius: 14px; padding: 10px 14px; text-align: right; margin-bottom: 10px; min-width: 0; }
+.calc-expr { min-height: 18px; font-size: 13.5px; color: var(--muted); overflow-wrap: anywhere; }
+.calc-out { font-size: 34px; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.calc-keys { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.calc-keys button { height: 52px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); color: var(--ink); font: inherit; font-size: 21px; font-weight: 600; cursor: pointer; touch-action: manipulation; min-width: 0; }
+.calc-keys button:active { transform: scale(.96); }
+.calc-keys .k-fn { background: var(--soft); font-size: 18px; }
+.calc-keys .k-op { color: var(--accent); font-size: 24px; }
+.calc-keys .k-eq { background: var(--accent); color: var(--accent-ink, #fff); border-color: var(--accent); font-size: 24px; }
+.calc-actions { display: flex; justify-content: flex-end; margin: 10px 0 4px; }
+.calc-hist-head { display: flex; align-items: baseline; gap: 8px; margin-top: 8px; border-top: 1px solid var(--line); padding-top: 10px; }
+.calc-hist-head h3 { margin: 0; font-size: 15px; }
+.calc-hist { list-style: none; margin: 4px 0 8px; padding: 0; display: grid; }
+.calc-hist button { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 10px; text-align: left; border: 0; border-bottom: 1px solid var(--line); background: transparent; color: var(--ink); font: inherit; padding: 8px 2px; cursor: pointer; }
+.calc-hist .ch-expr { min-width: 0; overflow-wrap: anywhere; color: var(--muted); font-size: 13.5px; }
+.calc-hist .ch-res { font-weight: 700; grid-row: span 2; align-self: center; }
+.calc-hist .ch-meta { font-size: 11.5px; }
+dialog.sheet.calc-sheet { padding: 14px 18px 20px; }
+.lr-btns { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+
+.file-box { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin: 4px 0 10px; display: grid; gap: 6px; }
+.file-box .row-btns { margin-top: 2px; }
+#onboardBack { margin-top: 14px; }
