@@ -654,3 +654,10 @@ details.owed:not([open]) { align-self: start; }
 
 .paid-row { border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; margin: 2px 0 4px; }
 .paid-row[hidden] { display: none; }
+
+/* Update log */
+.update-log { display: grid; gap: 14px; margin-top: 4px; }
+.log-day { min-width: 0; }
+.log-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 4px; }
+.log-day ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 13.5px; line-height: 1.4; }
+.log-day:not(.latest) ul { color: var(--muted); }

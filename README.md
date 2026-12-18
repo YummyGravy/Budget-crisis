@@ -32,7 +32,7 @@ Never upload personal exports (purchase history CSVs, the client-secret JSON fro
 - Changes save in the background; if there's no signal they wait on the phone and save later.
 
 ## Updating
-Upload the changed files to the repo. Each release bumps the `?v=` number in `index.html`, the cache name in `sw.js`, and `APP_VERSION` in `app.js` (shown in Settings › About). Data in Drive is never touched by an update.
+Upload the changed files to the repo. Each release bumps the `?v=` number in `index.html`, the cache name in `sw.js`, and `APP_VERSION` in `app.js` (shown in Settings › About). It also adds a dated entry at the top of the update log (the `changelog` block near the end of `index.html`), which shows in Settings › Update log. Data in Drive is never touched by an update.
 
 ## Troubleshooting
 - **"Chrome blocked the sign-in window":** tap the button again; sign-in has to start from a tap.

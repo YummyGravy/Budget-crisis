@@ -30,7 +30,7 @@ const CATEGORY_RULES = [
   ['Fun', ['movie', 'concert', 'game', 'liquor', 'wine', 'brewery']],
 ];
 
-const APP_VERSION = '1.43'; // bump with each release (matches the ?v= number in index.html)
+const APP_VERSION = '1.44'; // bump with each release (matches the ?v= number in index.html)
 // ---------- Setup ----------
 const byName = (a, b) => String(a).localeCompare(String(b), undefined, { sensitivity: 'base' });
 const $ = (s, el = document) => el.querySelector(s);
@@ -1717,6 +1717,18 @@ function wireResizer() {
   });
 }
 
+// ---------- Update log (Settings) ----------
+// The entries live in index.html (<script id="changelog">), newest first: [date, version, [lines]].
+function renderUpdateLog() {
+  let log = [];
+  try { log = JSON.parse($('#changelog')?.textContent || '[]'); } catch {}
+  if (!log.length) return;
+  $('#logLatest').textContent = `${log[0][0]} · v${log[0][1]}`;
+  $('#updateLog').innerHTML = log.map(([date, ver, lines], i) => `<div class="log-day${i ? '' : ' latest'}">
+      <div class="log-head"><b>${esc(date)}</b><span class="muted small">v${esc(ver)}</span></div>
+      <ul>${lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul></div>`).join('');
+}
+
 // ---------- Share this app ----------
 const appUrl = () => location.origin + location.pathname.replace(/index\.html$/, '');
 function renderShareQR() {
@@ -1875,6 +1887,7 @@ function wireUI() {
   });
   wireResizer();
   $('#shareApp').addEventListener('click', shareApp);
+  renderUpdateLog();
   $('#aboutVer').textContent = 'v' + APP_VERSION; $$('.about-ver').forEach(el => (el.textContent = APP_VERSION));
   $('#copyAppLink').addEventListener('click', () => copyAppLink());
   $$('#settings details.section[data-sec="share"]').forEach(d => d.addEventListener('toggle', () => d.open && renderShareQR()));

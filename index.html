@@ -10,9 +10,9 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=43">
-  <link rel="stylesheet" href="themes.css?v=43">
-  <script src="themes.js?v=43"></script>
+  <link rel="stylesheet" href="styles.css?v=44">
+  <link rel="stylesheet" href="themes.css?v=44">
+  <script src="themes.js?v=44"></script>
 </head>
 <body data-view="home">
   <div id="wx" aria-hidden="true"></div>
@@ -281,6 +281,11 @@
           <div class="row-btns"><button id="signOut" class="btn">Sign out</button></div>
         </details>
 
+        <details class="card section" data-sec="updates">
+          <summary><h2>Update log</h2><span id="logLatest" class="muted small"></span></summary>
+          <div id="updateLog" class="update-log"></div>
+        </details>
+
         <details class="card section" data-sec="about">
           <summary><h2>About</h2><span class="muted small" id="aboutVer"></span></summary>
           <div class="about">
@@ -434,10 +439,101 @@
 
   <div id="toast" class="toast" role="status" hidden></div>
 
-  <script src="config.js?v=43"></script>
+  <script type="application/json" id="changelog">
+[
+ [
+  "12/17/26",
+  "1.44",
+  [
+   "Added this Update log in Settings",
+   "Added a \"Got paid\" switch to entries, for money paid back by cash or Venmo instead of a transfer",
+   "Fixed switches in Settings disappearing when turned on",
+   "Theme updates: Star Walk (rounded console shapes, same colours), Box 720 (darker background, deeper green band), Winter and FrostyWheat (soft resting snow instead of drips)",
+   "Slowed and smoothed the open/close animations, with a gentle fade"
+  ]
+ ],
+ [
+  "12/16/26",
+  "1.41",
+  [
+   "Added the Data tab with five charts: Pie, 3D bars, Trend, Daily pace and Who paid",
+   "Changing an entry's category can now update every entry with the same name",
+   "\"What\" field: tapping the box shows past names without the keyboard; tapping the words opens the keyboard",
+   "Forms no longer pop the keyboard open; Enter moves to the next field",
+   "Theme effects and layout switches moved out of the theme picker",
+   "Long lists no longer scroll inside the page, so the whole page always scrolls"
+  ]
+ ],
+ [
+  "12/15/26",
+  "1.38",
+  [
+   "Added Contributions in Manage, for extra money put into joint during a cycle",
+   "\"What\" field now suggests your most-used names with their categories",
+   "Added \"Ignore this cycle\" for spending limits",
+   "Alerts fold into one slim bar; wording like \"Groceries: 85% of $500\"",
+   "Owed back cards and entries now open and close to show their details",
+   "Spending limits shown as separate boxes; Manage sections reordered",
+   "\"Joint income\" renamed \"Joint contribution\""
+  ]
+ ],
+ [
+  "12/14/26",
+  "1.34",
+  [
+   "Added spending limits per category, with warnings on Overview, in Entries and when adding",
+   "Added Share this app (QR code and link) and an About section",
+   "Categories can be renamed, merged or replaced everywhere",
+   "Text size follows the phone's font size unless a theme has its own",
+   "Drag bar between the two columns on the unfolded screen",
+   "Fixed screens and pop-ups running off the edge on small phones and with large text",
+   "Phone top bar: refresh on the left, dates centred; entries now one line each",
+   "Settings and Manage open one section at a time; categories listed A to Z",
+   "Cleaned up old code and removed personal details from the public README"
+  ]
+ ],
+ [
+  "12/13/26",
+  "1.24",
+  [
+   "Saving happens in the background; changes wait on the phone when offline",
+   "Filters are Name and Category dropdowns, with a search button",
+   "Smart category guesses and tidy names as you type",
+   "Each theme keeps its own text size",
+   "The + button moved into the bottom bar; cards slide open and closed",
+   "Thinner entry rows; the gear button closes Settings again",
+   "Settings tidied: theme picker folds away, bills switch moved there",
+   "Sign out saves anything still waiting first",
+   "Fixed blank Settings on the folded phone and Winter colours"
+  ]
+ ],
+ [
+  "12/12/26",
+  "1.13",
+  [
+   "Added 40 themes from the Theme Kit, with animated backgrounds marked by a bolt",
+   "New theme: Forest Rain; Synthwave floor fixed; Genesis removed",
+   "Added text size controls",
+   "Screen locked in place so only each section scrolls",
+   "Top bar reworked; Owed back cards made compact"
+  ]
+ ],
+ [
+  "12/11/26",
+  "1.0",
+  [
+   "Budget Crisis launched on GitHub Pages, with all data in one shared Google Drive file",
+   "Imported past history and recurring bills",
+   "Added categories (incl. Grocery Shopping and For The Family), people, the Joint card and upcoming bills",
+   "Settings screen with themes and swap sides"
+  ]
+ ]
+]
+</script>
+  <script src="config.js?v=44"></script>
   <script src="https://accounts.google.com/gsi/client" async></script>
-  <script src="themes-fx.js?v=43"></script>
-  <script src="qrcode.js?v=43" defer></script>
-  <script src="app.js?v=43"></script>
+  <script src="themes-fx.js?v=44"></script>
+  <script src="qrcode.js?v=44" defer></script>
+  <script src="app.js?v=44"></script>
 </body>
 </html>
