@@ -30,7 +30,7 @@ const CATEGORY_RULES = [
   ['Fun', ['movie', 'concert', 'game', 'liquor', 'wine', 'brewery']],
 ];
 
-const APP_VERSION = '1.42'; // bump with each release (matches the ?v= number in index.html)
+const APP_VERSION = '1.43'; // bump with each release (matches the ?v= number in index.html)
 // ---------- Setup ----------
 const byName = (a, b) => String(a).localeCompare(String(b), undefined, { sensitivity: 'base' });
 const $ = (s, el = document) => el.querySelector(s);
@@ -368,13 +368,18 @@ const findIn = (list, id, what = 'That entry') => {
 const ops = {
   addPurchase(d, row, me) {
     const c = cleanPurchase(row, false, d);
-    d.purchases.push({ id: newId(), ...c, settled: c.payer === 'Joint', transfer_id: null, recurring_id: null, recurring_cycle: null, created_by: me, created_at: nowIso() });
+    d.purchases.push({ id: newId(), ...c, settled: c.payer === 'Joint' || !!row.paid, paid_by_hand: c.payer !== 'Joint' && !!row.paid, transfer_id: null, recurring_id: null, recurring_cycle: null, created_by: me, created_at: nowIso() });
   },
   updatePurchase(d, id, row) {
     const p = findIn(d.purchases, id), locked = !!p.transfer_id, c = cleanPurchase(row, locked, d);
     const wasJoint = p.payer === 'Joint';
     Object.assign(p, c, { updated_at: nowIso() });
-    if (!locked) { if (p.payer === 'Joint') p.settled = true; else if (wasJoint) p.settled = false; }
+    // "Got paid": marks it paid back without a transfer (e.g. paid in cash). Joint is never owed.
+    if (!locked) {
+      if (p.payer === 'Joint') { p.settled = true; p.paid_by_hand = false; }
+      else if (row.paid !== undefined) { p.settled = !!row.paid; p.paid_by_hand = !!row.paid; }
+      else if (wasJoint) p.settled = false;
+    }
   },
   deletePurchase(d, id) {
     const p = findIn(d.purchases, id);
@@ -1292,7 +1297,7 @@ function renderEntries() {
       ${dot(p.payer)}
       <div class="m"><span class="t">${esc(p.description)}</span></div>
       <div class="r">${owed ? '<span class="badge">owed</span>' : p.recurring_id ? '<span class="badge auto">auto</span>' : ''}<span class="money ${p.amount < 0 ? 'pos' : ''}">${p.amount < 0 ? '−' + money(-p.amount) : money(p.amount)}</span></div></summary>
-      <div class="e-more"><div class="e-info"><span>${esc(p.category)}</span><span>${esc(p.payer)} paid</span>${p.settled ? '<span>paid back</span>' : ''}</div>
+      <div class="e-more"><div class="e-info"><span>${esc(p.category)}</span><span>${esc(p.payer)} paid</span>${p.payer === JOINT ? '' : p.paid_by_hand ? '<span>got paid</span>' : p.settled ? '<span>paid back by transfer</span>' : ''}</div>
         ${p.notes ? `<div class="e-note">${esc(p.notes)}</div>` : ''}
         <button type="button" class="btn small" data-edit="${p.id}">Edit</button></div>
     </details>`;
@@ -1365,11 +1370,20 @@ function openEntry(p = null) {
   $('#fDate').value = p?.purchase_date || todayISO();
   $('#fNotes').value = p?.notes || '';
   $('#fAmount').disabled = locked; $('#fRefund').disabled = locked;
+  $('#fPaid').checked = !!(p && p.settled && p.payer !== JOINT); $('#fPaid').disabled = locked;
+  syncPaidRow();
   $('#fDelete').hidden = !p || locked;
   const t = locked && state.transfers.find(x => x.id === p.transfer_id);
   $('#lockedNote').hidden = !locked;
   $('#lockedNote').textContent = locked ? `Paid back${t ? ' on ' + fmtDate(t.transfer_date) : ''}. Amount and payer are locked; undo that transfer under Manage to change them.` : '';
   $('#entryDialog').showModal(); updateLimitHint();
+}
+// "Got paid" only makes sense for someone's own card; Joint is never owed back.
+function syncPaidRow() {
+  const who = $('#fPayer input:checked')?.value || state.me, locked = !!state.editing?.transfer_id;
+  $('#fPaidRow').hidden = who === JOINT;
+  $('#fPaidNote').textContent = locked ? 'Paid back by a transfer. Undo the transfer under Manage to change this.'
+    : `Turn on if ${who} already got this back another way (cash, Venmo…). It then won't count as owed.`;
 }
 async function saveEntry(e) {
   e.preventDefault();
@@ -1381,7 +1395,7 @@ async function saveEntry(e) {
     purchase_date: $('#fDate').value, notes: $('#fNotes').value.trim() || null,
   };
   if (!row.description) return toast('Enter what it was.', true);
-  if (!locked) { row.amount = $('#fRefund').checked ? -amt : amt; row.payer = $('#fPayer input:checked')?.value || state.me; }
+  if (!locked) { row.amount = $('#fRefund').checked ? -amt : amt; row.payer = $('#fPayer input:checked')?.value || state.me; row.paid = row.payer !== JOINT && $('#fPaid').checked; }
   // Category changes are global: if other entries with the same name sit in a different category, offer to move them all.
   let all = false;
   if (p ? p.category !== row.category : state.catTouched) {
@@ -1841,6 +1855,7 @@ function wireUI() {
     if (act('ignoreLimit', cat, state.cycleStart, on)) toast(on ? `${cat} limit ignored for ${label}` : `${cat} limit back on`);
   });
   $('#limitList').addEventListener('keydown', e => { const i = e.target.closest('[data-limit]'); if (i && e.key === 'Enter') { e.preventDefault(); i.blur(); } });
+  $('#fPayerOpts').addEventListener('change', syncPaidRow);
   ['#fAmount', '#fCat', '#fDate', '#fRefund'].forEach(sel => { $(sel).addEventListener('input', updateLimitHint); $(sel).addEventListener('change', updateLimitHint); });
   $('#catMoveTo').addEventListener('change', e => { $('#catMoveBtn').disabled = !e.target.value; });
   // Swap one category for another everywhere: every entry and bill moves over, the old one is removed.

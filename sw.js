@@ -1,6 +1,6 @@
 // Makes Budget Crisis installable and lets the app shell open with weak signal.
 // Always tries the network first so updates show up right away.
-const CACHE = 'budget-crisis-drive-v42';
+const CACHE = 'budget-crisis-drive-v43';
 const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'qrcode.js', 'themes.js', 'themes-fx.js', 'themes.css', 'config.js', 'manifest.webmanifest', 'icon-192.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener('activate', e => {

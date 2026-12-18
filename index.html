@@ -10,9 +10,9 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=42">
-  <link rel="stylesheet" href="themes.css?v=42">
-  <script src="themes.js?v=42"></script>
+  <link rel="stylesheet" href="styles.css?v=43">
+  <link rel="stylesheet" href="themes.css?v=43">
+  <script src="themes.js?v=43"></script>
 </head>
 <body data-view="home">
   <div id="wx" aria-hidden="true"></div>
@@ -330,6 +330,10 @@
       </div>
       <fieldset class="seg" id="fPayer">
         <legend>Who paid</legend><div class="seg-opts" id="fPayerOpts"></div></fieldset>
+      <label class="set-row toggle-row paid-row" id="fPaidRow">
+        <div><div>Got paid</div><div class="muted small" id="fPaidNote"></div></div>
+        <input type="checkbox" id="fPaid" class="switch">
+      </label>
       <div class="two">
         <label>Category <span id="fCatAuto" class="auto-tag" hidden>auto</span><select id="fCat"></select></label>
         <p id="fLimit" class="limit-hint" hidden></p>
@@ -430,10 +434,10 @@
 
   <div id="toast" class="toast" role="status" hidden></div>
 
-  <script src="config.js?v=42"></script>
+  <script src="config.js?v=43"></script>
   <script src="https://accounts.google.com/gsi/client" async></script>
-  <script src="themes-fx.js?v=42"></script>
-  <script src="qrcode.js?v=42" defer></script>
-  <script src="app.js?v=42"></script>
+  <script src="themes-fx.js?v=43"></script>
+  <script src="qrcode.js?v=43" defer></script>
+  <script src="app.js?v=43"></script>
 </body>
 </html>

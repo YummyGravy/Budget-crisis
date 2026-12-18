@@ -651,3 +651,6 @@ details.owed:not([open]) { align-self: start; }
 @keyframes bcReveal { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
 #list details.entry-d > summary.entry { transition: background-color .3s ease; }
 @media (prefers-reduced-motion: reduce) { .theme-panel:not([hidden]) { animation: none; } }
+
+.paid-row { border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; margin: 2px 0 4px; }
+.paid-row[hidden] { display: none; }
