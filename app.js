@@ -30,7 +30,7 @@ const CATEGORY_RULES = [
   ['Fun', ['movie', 'concert', 'game', 'liquor', 'wine', 'brewery']],
 ];
 
-const APP_VERSION = '1.40'; // bump with each release (matches the ?v= number in index.html)
+const APP_VERSION = '1.42'; // bump with each release (matches the ?v= number in index.html)
 // ---------- Setup ----------
 const byName = (a, b) => String(a).localeCompare(String(b), undefined, { sensitivity: 'base' });
 const $ = (s, el = document) => el.querySelector(s);
@@ -140,12 +140,12 @@ function guessCategory(desc) {
 }
 // Tidies what was typed: extra spaces go, a name you've used before keeps its usual spelling,
 // and all-lowercase text becomes Title Case ("hobby lobby" → "Hobby Lobby").
+const nameKey = x => String(x || '').toLowerCase().replace(/[^a-z0-9]/g, ''); // "Ted's IGA" = "teds iga"
 const SMALL = new Set(['a', 'an', 'and', 'at', 'for', 'in', 'of', 'on', 'or', 'the', 'to', 'with']);
 function tidyDesc(desc) {
   const t = String(desc || '').replace(/\s+/g, ' ').trim();
   if (!t) return t;
-  const key = x => x.toLowerCase().replace(/[^a-z0-9]/g, ''); // "teds iga" matches "Ted's IGA"
-  const known = state.descriptions.find(d => key(d) === key(t));
+  const known = state.descriptions.find(d => nameKey(d) === nameKey(t));
   if (known) return known;
   if (t !== t.toLowerCase()) return t; // they chose their own capitals: leave it
   return t.split(' ').map((w, i) => (i > 0 && SMALL.has(w) ? w : w.charAt(0).toUpperCase() + w.slice(1))).join(' ');
@@ -178,9 +178,9 @@ function pickSuggest(s) {
   inp.blur(); // picked from the list: put the keyboard away
 }
 
-function confirmBox(title, text, okLabel = 'OK') {
+function confirmBox(title, text, okLabel = 'OK', noLabel = 'Cancel') {
   const d = $('#confirmDialog');
-  $('#confirmTitle').textContent = title; $('#confirmText').textContent = text; $('#confirmYes').textContent = okLabel;
+  $('#confirmTitle').textContent = title; $('#confirmText').textContent = text; $('#confirmYes').textContent = okLabel; $('#confirmNo').textContent = noLabel;
   d.returnValue = ''; d.showModal();
   return new Promise(res => d.addEventListener('close', () => res(d.returnValue === 'yes'), { once: true }));
 }
@@ -412,6 +412,13 @@ const ops = {
     if (!(amount > 0)) throw new Error('Enter an amount above $0.');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(row.date || '')) throw new Error('Pick a date.');
     d.contributions.push({ id: newId(), date: row.date, amount, note: String(row.note || '').trim().slice(0, 80) || null, created_by: by, created_at: nowIso() });
+  },
+  // Every entry and bill with this name (ignoring capitals and punctuation) moves to one category.
+  recategorize(d, name, cat) {
+    const k = nameKey(name);
+    for (const p of d.purchases) if (nameKey(p.description) === k) p.category = cat;
+    for (const r of d.recurring) if (nameKey(r.description) === k) r.category = cat;
+    if (!d.settings.categories.includes(cat)) d.settings.categories.push(cat);
   },
   deleteContribution(d, id) { findIn(d.contributions, id, 'That contribution'); d.contributions = d.contributions.filter(c => c.id !== id); },
   deleteRecurring(d, id) { findIn(d.recurring, id, 'That bill'); d.recurring = d.recurring.filter(r => r.id !== id); },
@@ -1375,10 +1382,23 @@ async function saveEntry(e) {
   };
   if (!row.description) return toast('Enter what it was.', true);
   if (!locked) { row.amount = $('#fRefund').checked ? -amt : amt; row.payer = $('#fPayer input:checked')?.value || state.me; }
+  // Category changes are global: if other entries with the same name sit in a different category, offer to move them all.
+  let all = false;
+  if (p ? p.category !== row.category : state.catTouched) {
+    const k = nameKey(row.description);
+    const others = [...state.data.purchases, ...state.data.recurring].filter(x => x.id !== p?.id && nameKey(x.description) === k && x.category !== row.category);
+    if (others.length) {
+      const from = [...new Set(others.map(x => x.category))];
+      all = await confirmBox(`Change every "${row.description}"?`,
+        `${others.length} other entr${others.length === 1 ? 'y' : 'ies'} named "${row.description}" ${others.length === 1 ? 'is' : 'are'} in ${from.join(', ')}. Move ${others.length === 1 ? 'it' : 'them all'} to ${row.category} too? Future ones will be suggested as ${row.category}.`,
+        'Change all', 'Just this one');
+    }
+  }
   const ok = p ? act('updatePurchase', p.id, row) : act('addPurchase', row, state.me);
   if (!ok) return;
+  if (all) act('recategorize', row.description, row.category);
   $('#entryDialog').close();
-  toast(p ? 'Saved' : `Added ${money(Math.abs(row.amount))}`);
+  toast(all ? `Saved · every "${row.description}" is now ${row.category}` : p ? 'Saved' : `Added ${money(Math.abs(row.amount))}`);
   const cs = cycleStartFor(row.purchase_date); // show the cycle it landed in
   if (cs !== state.cycleStart) { state.cycleStart = cs; derive(); render(); }
 }

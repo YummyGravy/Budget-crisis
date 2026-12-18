@@ -245,7 +245,7 @@ details.section > summary {
 details.section > summary::-webkit-details-marker { display: none; }
 details.section > summary h2 { flex: none; }
 details.section > summary .muted { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-details.section > summary::after { content: '⌄'; margin-left: auto; color: var(--muted); font-size: 18px; line-height: 1; transition: transform .15s; }
+details.section > summary::after { content: '⌄'; margin-left: auto; color: var(--muted); font-size: 18px; line-height: 1; transition: transform var(--open-time) var(--open-ease); }
 details.section[open] > summary::after { transform: rotate(180deg); }
 details.section > :not(summary) { margin-left: 14px; margin-right: 14px; }
 details.section > :last-child { margin-bottom: 14px; }
@@ -299,8 +299,6 @@ label.set-row { display: flex; }
 .brand-logo { width: 26px; height: 26px; border-radius: 7px; display: none; flex: none; }
 @media (max-width: 520px) { .brand-logo { display: block; } .brand-name { display: none; } }
 
-/* ---------- Expand / collapse all (one icon in the top bar, Overview only) ---------- */
-body:not([data-view="home"]):not([data-view="entries"]) 
 /* ---------- Switches: always-visible outline, clear on/off ---------- */
 .switch { border: 2px solid color-mix(in srgb, var(--ink) 50%, transparent); background: transparent; width: 46px; height: 28px; box-sizing: border-box; }
 .switch::after { top: 2px; left: 2px; width: 20px; height: 20px; background: color-mix(in srgb, var(--ink) 55%, transparent); box-shadow: none; }
@@ -367,9 +365,13 @@ body[data-view="manage"] .overview, body[data-view="settings"] .overview, body[d
 
 /* Cards slide open and closed (Chrome 131+; other browsers just snap) */
 html { interpolate-size: allow-keywords; }
-details.section:not(.entries-card)::details-content { display: flow-root; height: 0; overflow: clip; transition: height .26s ease, content-visibility .26s allow-discrete; }
-details.section:not(.entries-card)[open]::details-content { height: auto; }
-@media (prefers-reduced-motion: reduce) { details.section::details-content { transition: none !important; } }
+/* Opening and closing: a smooth slide with a soft fade (cards, owed cards, entries, alerts). Chrome 131+; others snap. */
+:root { --open-time: .44s; --open-ease: cubic-bezier(.22, .8, .24, 1); }
+:is(details.section:not(.entries-card), details.owed, details.entry-d, details.alerts)::details-content {
+  display: flow-root; height: 0; overflow: clip; opacity: 0;
+  transition: height var(--open-time) var(--open-ease), opacity calc(var(--open-time) * .8) ease, content-visibility var(--open-time) allow-discrete; }
+:is(details.section:not(.entries-card), details.owed, details.entry-d, details.alerts)[open]::details-content { height: auto; opacity: 1; }
+@media (prefers-reduced-motion: reduce) { details::details-content { transition: none !important; } }
 
 /* Add purchase: raised button in the bottom bar (folded), "+ Add" in the Entries header (unfolded) */
 .tabs-bottom .add-tab { padding: 6px 0; align-self: center; overflow: visible; }
@@ -531,7 +533,7 @@ dialog.sheet input, dialog.sheet select, dialog.sheet textarea { max-width: 100%
 /* Owed back: each card folds to name + total; tap to see closing date and the transfer button */
 details.owed > summary.o-top { list-style: none; cursor: pointer; -webkit-user-select: none; user-select: none; }
 details.owed > summary::-webkit-details-marker { display: none; }
-details.owed > summary .who::after { content: '›'; display: inline-block; margin-left: 2px; color: var(--muted); font-weight: 400; transition: transform .15s; }
+details.owed > summary .who::after { content: '›'; display: inline-block; margin-left: 2px; color: var(--muted); font-weight: 400; transition: transform var(--open-time) var(--open-ease); }
 details.owed[open] > summary .who::after { transform: rotate(90deg); }
 details.owed:not([open]) { align-self: start; }
 .owed-grid { align-items: start; }
@@ -559,7 +561,7 @@ details.owed:not([open]) { align-self: start; }
 .alerts > summary { list-style: none; cursor: pointer; display: flex; align-items: baseline; gap: 8px; padding: 7px 12px; font-weight: 600; min-width: 0; }
 .alerts > summary::-webkit-details-marker { display: none; }
 .alerts > summary .al-sum { flex: 1; min-width: 0; color: var(--muted); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.alerts > summary::after { content: '⌄'; color: var(--muted); transition: transform .15s; }
+.alerts > summary::after { content: '⌄'; color: var(--muted); transition: transform var(--open-time) var(--open-ease); }
 .alerts[open] > summary::after { transform: rotate(180deg); }
 .alerts b { font-weight: 650; }
 
@@ -643,3 +645,9 @@ details.owed:not([open]) { align-self: start; }
 /* No boxes that scroll inside the page: long lists just make the page longer, so a swipe always scrolls the page */
 .set-sub { font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); padding: 14px 0 2px; }
 .theme-done { display: block; margin: 10px 0 4px auto; }
+
+/* The theme picker and the entries' open-row tint ease in too */
+.theme-panel:not([hidden]) { animation: bcReveal var(--open-time) var(--open-ease); }
+@keyframes bcReveal { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+#list details.entry-d > summary.entry { transition: background-color .3s ease; }
+@media (prefers-reduced-motion: reduce) { .theme-panel:not([hidden]) { animation: none; } }
