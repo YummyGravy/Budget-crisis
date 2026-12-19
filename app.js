@@ -30,7 +30,7 @@ const CATEGORY_RULES = [
   ['Fun', ['movie', 'concert', 'game', 'liquor', 'wine', 'brewery']],
 ];
 
-const APP_VERSION = '1.47'; // bump with each release (matches the ?v= number in index.html)
+const APP_VERSION = '1.48'; // bump with each release (matches the ?v= number in index.html)
 // ---------- Setup ----------
 const byName = (a, b) => String(a).localeCompare(String(b), undefined, { sensitivity: 'base' });
 const $ = (s, el = document) => el.querySelector(s);
@@ -717,18 +717,27 @@ function startPolling() {
 // =====================================================================
 // Start-up screens
 // =====================================================================
+// ---------- Settings pop-up (opens under the gear, like Lyric Buddy) ----------
+function toggleSettings(open) {
+  const pop = $('#setpop'); if (!pop) return;
+  open = open ?? !pop.open;
+  if (open === pop.open) return;
+  if (open) { renderThemes(); pop.show(); pop.scrollTop = 0; } else pop.close();
+  $('.topbar .gear')?.classList.toggle('on', open);
+  $('.topbar .gear')?.setAttribute('aria-expanded', String(open));
+}
 function show(id) { for (const s of ['gate', 'onboard', 'who', 'notice', 'app']) $('#' + s).hidden = s !== id; }
 function notice(text) { $('#noticeText').textContent = text; show('notice'); }
 const isWide = () => matchMedia('(min-width: 720px)').matches;
 let lastView = 'home';
 let textMeasure = null;
 function go(v) {
+  // The gear opens a small pop-up instead of a screen (pressing it again closes it)
+  if (v === 'settings') return toggleSettings();
+  toggleSettings(false);
   const cur = document.body.dataset.view;
-  // The gear works as a toggle: pressing it again returns to wherever you were
-  if (v === 'settings' && cur === 'settings') v = lastView;
-  else if (cur && cur !== 'settings') lastView = cur;
+  if (cur) lastView = cur;
   if (v === 'entries' && isWide()) v = 'home';
-  if (v === 'settings') renderThemes();
   if (v === 'data') requestAnimationFrame(renderCharts);
   document.body.dataset.view = v;
   $$('[data-go]').forEach(b => b.classList.toggle('on', b.dataset.go === v));
@@ -844,7 +853,7 @@ async function switchDataFile() {
     state.fileId = id; store.set(LS.file, id); store.del(LS.cache);
     state.me = null; state.version = null;
     await connect();
-    if (state.me) { go('settings'); toast('Switched data file'); }
+    if (state.me) { toggleSettings(true); toast('Switched data file'); }
   } catch (e) { toast(friendlyError(e), true); }
 }
 async function openShared(btn) {
@@ -1688,15 +1697,15 @@ function renderThemes() {
   const cur = window.currentTheme();
   if (!grid.childElementCount) {
     const tile = (id, name, bg, surf, acc, k) => `<button type="button" data-theme="${id}" aria-label="${esc(name)}">
-      <span class="thp" style="background:${bg}"><i style="background:${surf}"><b style="background:${acc}"></b><u style="background:${k[0]};--o:${k[1]};--w:${k[2]};--z:${k[3]}"></u></i>${ANIMATED_THEMES.includes(id) ? '<span class="thbat" title="Animated background: uses a bit more battery" aria-label="Animated, uses more battery"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z" fill="currentColor"/></svg></span>' : ''}</span>
-      <span class="thn"><span>${esc(name)}</span></span></button>`;
+      <span class="thp" style="background:${bg}"><i style="background:${surf}"><b style="background:${acc}"></b><u style="background:${k[0]};--o:${k[1]};--w:${k[2]};--z:${k[3]}"></u></i></span>
+      <span class="thn"><span>${esc(name)}</span>${ANIMATED_THEMES.includes(id) ? '<span class="thbolt" title="Animated: uses a bit more battery" aria-label="Animated, uses more battery">⚡</span>' : ''}</span></button>`;
     grid.innerHTML = tile('default', 'Budget Crisis', '#f6f5f2', '#ffffff', '#2f6f5e', ['#3d6fb6', '#b4527a', '#c27c2c', '#3f8f63'])
       + THEMES.slice().sort((a, b) => a[1].localeCompare(b[1], undefined, { sensitivity: 'base' }))
         .map(t => tile(t[0], t[1], t[3], t[4], t[8], t[13])).join('');
   }
   $$('#themeGrid [data-theme]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.theme === cur)));
   const t = THEMES.find(x => x[0] === cur);
-  $('#themeNow').textContent = `${t ? t[1] : 'Budget Crisis (default)'} · saved on this phone only`;
+  $('#themeNow').textContent = `Now using ${t ? t[1] : 'Budget Crisis (default)'}. Saved on this phone only. ⚡ = animated, uses more battery.`;
   $('#themeAnim').checked = !document.documentElement.classList.contains('noanim');
   $('#themePlain').checked = document.documentElement.classList.contains('plainbg');
   $('#themeSee').checked = document.documentElement.classList.contains('seethru');
@@ -1928,7 +1937,7 @@ function applyTextSize(z, auto = false) {
   store.set('bc_textsize', z); // lets the next launch start at the right size before the app loads
   $$('.fs-val').forEach(el => (el.textContent = Math.round(z * 100) + '%'));
   $$('.fs-note').forEach(el => (el.textContent = auto ? 'Matches your phone\'s font size. Tap A⁻ / A⁺ to set this theme\'s own size.' : 'Set for this theme. "Match phone" goes back to your phone\'s font size.'));
-  $$('[data-fs="0"]').forEach(b => (b.disabled = auto));
+  const fp = $('#fsPhone'); if (fp) fp.checked = auto;
   $$('[data-fs="-1"]').forEach(b => (b.disabled = z === TEXT_SIZES[0]));
   $$('[data-fs="1"]').forEach(b => (b.disabled = z === TEXT_SIZES.at(-1)));
   fitCycleLabel();
@@ -1963,7 +1972,7 @@ function wireUI() {
   }));
   $('#swapSides').addEventListener('change', e => setSwapped(e.target.checked));
   // Overview left column and Manage: only one card open at a time (Entries is separate)
-  for (const sel of ['#dash details.section', '#manage details.section', '#settings details.section']) {
+  for (const sel of ['#dash details.section', '#manage details.section', '#setpop details.section']) {
     $$(sel).forEach(d => d.addEventListener('toggle', () => {
       if (d.open) $$(sel).forEach(o => { if (o !== d && o.open) o.open = false; });
     }));
@@ -2039,12 +2048,20 @@ function wireUI() {
   renderUpdateLog();
   $('#aboutVer').textContent = 'v' + APP_VERSION; $$('.about-ver').forEach(el => (el.textContent = APP_VERSION));
   $('#copyAppLink').addEventListener('click', () => copyAppLink());
-  $$('#settings details.section[data-sec="share"]').forEach(d => d.addEventListener('toggle', () => d.open && renderShareQR()));
-  $('#themeDone').addEventListener('click', () => { $('#themeChange').click(); $('#themeChange').scrollIntoView({ block: 'nearest' }); });
+  $('#shareOpen').addEventListener('click', () => { toggleSettings(false); $('#shareDialog').showModal(); renderShareQR(); });
+  // Tapping outside the pop-up, or Esc, closes it
+  document.addEventListener('pointerdown', e => {
+    const pop = $('#setpop');
+    if (pop?.open && !pop.contains(e.target) && !e.target.closest('.gear') && !e.target.closest('dialog[open]:not(#setpop)')) toggleSettings(false);
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#setpop')?.open && !$('dialog[open]:not(#setpop)')) toggleSettings(false); });
+  $('#fsPhone').addEventListener('change', e => {
+    if (e.target.checked) return stepTextSize(0);
+    const by = themeSizes(); by[curTheme()] = store.get('bc_textsize') || 1; store.set('bc_textsize_by_theme', by); syncTextSize();
+  });
   $('#themeChange').addEventListener('click', () => {
-    const panel = $('#themePanel'), btn = $('#themeChange'), open = panel.hidden;
-    panel.hidden = !open; btn.textContent = open ? 'Done' : 'Change'; btn.setAttribute('aria-expanded', String(open));
-    if (open) { renderThemes(); $('#themeGrid [aria-pressed="true"]')?.scrollIntoView({ block: 'nearest' }); }
+    toggleSettings(false); renderThemes(); $('#themeDialog').showModal();
+    $('#themeGrid [aria-pressed="true"]')?.scrollIntoView({ block: 'nearest' });
   });
   $('#themeSee').addEventListener('change', e => { window.setThemeSee(e.target.checked); renderThemes(); });
   $('#showBills').addEventListener('change', e => { state.showBills = e.target.checked; store.set('bc_bills', state.showBills); renderEntries(); });
@@ -2059,8 +2076,8 @@ function wireUI() {
   $('#syncBtn').addEventListener('click', e => continueWithGoogle(e.currentTarget));
   $('#createBtn').addEventListener('click', e => createNewFile(e.currentTarget));
   $('#openSharedBtn').addEventListener('click', e => openShared(e.currentTarget));
-  $('#onboardBack').addEventListener('click', () => { if (state.fileId && state.data) { show('app'); go('settings'); } });
-  $$('#settings details[data-sec="data"]').forEach(d => d.addEventListener('toggle', () => d.open && renderFileInfo()));
+  $('#onboardBack').addEventListener('click', () => { if (state.fileId && state.data) { show('app'); go(lastView || 'home'); toggleSettings(true); } });
+  $$('#setpop details[data-sec="data"]').forEach(d => d.addEventListener('toggle', () => d.open && renderFileInfo()));
   $('#fileSwitch').addEventListener('click', switchDataFile);
   $('#fileNew').addEventListener('click', async () => {
     if (state.pending.length) return toast('Wait for your changes to finish saving first.', true);

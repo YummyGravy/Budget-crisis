@@ -688,3 +688,76 @@ dialog.sheet.calc-sheet { padding: 14px 18px 20px; }
 .file-box { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin: 4px 0 10px; display: grid; gap: 6px; }
 .file-box .row-btns { margin-top: 2px; }
 #onboardBack { margin-top: 14px; }
+
+/* =====================================================================
+   Settings pop-up: opens under the gear, like Lyric Buddy's
+   ===================================================================== */
+.topbar:has(#setpop[open]) { z-index: 60; }
+dialog.sheet.setpop {
+  position: absolute; inset: auto; top: calc(100% + 6px); right: 8px; left: auto; margin: 0; z-index: 60;
+  width: 330px; max-width: calc(100vw / var(--z, 1) - 16px);
+  max-height: calc(100dvh / var(--z, 1) - 140px); overflow-y: auto; overscroll-behavior: contain;
+  padding: 6px 16px 8px; border: 1px solid var(--line); border-radius: 18px;
+  box-shadow: 0 16px 36px -10px rgba(0,0,0,.45);
+  animation: bcPop .22s var(--open-ease, ease-out);
+}
+@keyframes bcPop { from { opacity: 0; transform: translateY(-6px) scale(.98); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { dialog.sheet.setpop { animation: none; } }
+.setpop .pacts { display: flex; gap: 10px; padding: 10px 0 12px; }
+.setpop .pact { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 10px;
+  border: 1.5px solid var(--line); border-radius: 14px; background: transparent; color: var(--ink); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+.setpop .pact:hover { border-color: var(--accent); }
+.setpop .prow { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 54px; font-size: 15px; font-weight: 600; color: var(--ink); border-top: 1px solid var(--line); margin: 0; }
+.setpop .prow > span { min-width: 0; }
+.setpop .prow .switch { flex: none; }
+.setpop .fsz { display: flex; align-items: center; border: 1.5px solid var(--line); border-radius: 999px; overflow: hidden; flex: none; }
+.setpop .fsz button { min-width: 42px; min-height: 38px; border: 0; background: transparent; color: var(--ink); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+.setpop .fsz button:disabled { opacity: .35; cursor: default; }
+.setpop .fsz .fs-val { min-width: 46px; text-align: center; font-size: 12.5px; color: var(--muted); }
+.setpop .wide-only { display: none; }
+@media (min-width: 720px) { .setpop .wide-only { display: flex; } }
+/* The longer sections fold open inside the pop-up */
+.setpop details.pdet { border-top: 1px solid var(--line); background: none; box-shadow: none; padding: 0; margin: 0; border-radius: 0; }
+.setpop details.pdet > summary { display: flex; align-items: center; gap: 8px; min-height: 54px; padding: 0; cursor: pointer; list-style: none; }
+.setpop details.pdet > summary::-webkit-details-marker { display: none; }
+.setpop details.pdet > summary h2 { font-size: 15px; font-weight: 600; margin: 0; }
+.setpop details.pdet > summary .muted { margin-left: auto; }
+.setpop details.pdet > summary::after { content: ""; width: 8px; height: 8px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); margin: -4px 4px 0 auto; transition: transform .25s; flex: none; }
+.setpop details.pdet > summary .muted + ::after { margin-left: 8px; }
+.setpop details.pdet[open] > summary::after { transform: rotate(-135deg); margin-top: 4px; }
+.setpop details.pdet[open] { padding-bottom: 12px; }
+.setpop .row-btns { flex-wrap: wrap; }
+
+/* ---------- Theme window: big tiles like Lyric Buddy's ---------- */
+dialog.sheet.theme-sheet { width: min(900px, calc(100vw / var(--z, 1) - 24px)); padding: 18px 18px 20px; }
+dialog.sheet.theme-sheet .sheet-head h2 { font-size: 22px; }
+#themeDialog .theme-hint { margin: 4px 0 14px; font-size: 14px; }
+#themeDialog .theme-grid { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 12px; margin: 0; }
+#themeDialog .theme-grid button { border-radius: 16px; border: 2px solid var(--line); font-size: 14px; }
+#themeDialog .theme-grid button[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 40%, transparent); }
+#themeDialog .theme-grid .thp { height: 66px; padding: 10px; }
+#themeDialog .theme-grid .thp i { border-radius: 8px; }
+#themeDialog .theme-grid .thp b { left: 10px; top: 10px; height: 9px; }
+#themeDialog .theme-grid .thp u { left: 10px; bottom: 9px; width: 10px; height: 10px; box-shadow: 14px 0 0 var(--o), 28px 0 0 var(--w), 42px 0 0 var(--z); }
+#themeDialog .theme-grid .thn { align-items: center; padding: 8px 10px 10px; min-height: 38px; }
+#themeDialog .theme-grid button[aria-pressed="true"] .thn::after { content: none; }
+#themeDialog .thbolt { flex: none; font-size: 15px; line-height: 1; }
+html.noanim #themeDialog .thbolt { filter: grayscale(1); opacity: .5; }
+
+/* ---------- Share window ---------- */
+dialog.sheet.share-sheet { padding: 18px; }
+.share-sheet .share-body { display: grid; gap: 12px; margin-top: 8px; }
+/* The pop-up is solid so the page behind doesn't show through the text */
+html dialog.sheet.setpop, html.themed dialog.sheet.setpop { background-color: var(--surface, var(--card)) !important; }
+/* Theme window: the title stays put, only the tiles scroll */
+dialog.sheet.theme-sheet[open] { display: flex; flex-direction: column; overflow: hidden; max-height: calc(92dvh / var(--z, 1)); }
+#themeDialog .sheet-head, #themeDialog .theme-hint { flex: none; }
+#themeDialog .theme-grid { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px; margin: -4px; align-content: start; }
+/* Tiles keep their own shape whatever theme is on (themes restyle normal buttons) */
+html #themeDialog .theme-grid button { border-radius: 16px !important; padding: 0 !important; min-height: 0 !important; height: auto !important; text-transform: none !important; letter-spacing: normal !important; font-family: system-ui, sans-serif !important; background-color: var(--surface, var(--card)) !important; color: var(--ink) !important; }
+html #themeDialog .theme-grid .thp i { border-radius: 8px !important; }
+html.themed[data-scheme="startrek"] #themeDialog .theme-grid button, html.themed[data-scheme="startrek"] #themeDialog .theme-grid .thp i { border-radius: 0 !important; }
+#themeDialog .theme-grid { grid-auto-rows: max-content; }
+html.themed[data-scheme="startrek"] #themeDialog .theme-grid .thp u { border-radius: 50% !important; }
+html.themed dialog.sheet.theme-sheet, html.themed dialog.sheet.share-sheet { background-color: var(--surface, var(--card)) !important; }
+html:not(#_):not(#_) dialog.sheet:is(.setpop, .theme-sheet, .share-sheet) { background-color: var(--surface, var(--card)) !important; }

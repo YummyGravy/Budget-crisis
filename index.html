@@ -10,9 +10,9 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=47">
-  <link rel="stylesheet" href="themes.css?v=47">
-  <script src="themes.js?v=47"></script>
+  <link rel="stylesheet" href="styles.css?v=48">
+  <link rel="stylesheet" href="themes.css?v=48">
+  <script src="themes.js?v=48"></script>
 </head>
 <body data-view="home">
   <div id="wx" aria-hidden="true"></div>
@@ -88,6 +88,59 @@
         <button id="calcBtn" class="icon-btn" aria-label="Calculator" title="Calculator"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="2.5" width="14" height="19" rx="2.5"/><rect x="8" y="5.5" width="8" height="4" rx="1"/><path d="M8.5 13h.01M12 13h.01M15.5 13h.01M8.5 16.5h.01M12 16.5h.01M15.5 16.5v2.5"/></svg></button>
         <button class="icon-btn gear" data-go="settings" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
       </div>
+    <dialog id="setpop" class="sheet setpop" aria-label="Settings">
+      <div class="pacts"><button type="button" class="pact" id="themeChange"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M12 3a9 9 0 0 0 0 18c1.1 0 1.8-.8 1.8-1.7 0-.5-.2-.8-.4-1.1-.3-.3-.4-.6-.4-1 0-.9.7-1.6 1.6-1.6H16.7A4.3 4.3 0 0 0 21 11.3C21 6.7 17 3 12 3Zm-5.5 9a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Zm3-4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Zm5 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Zm3 4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Z"/></svg>Themes</button><button type="button" class="pact" id="shareOpen"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="1"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1"/><path d="M14 14h2.5v2.5H14zM18 18h2.5v2.5H18zM14 18.5v2M18.5 14h2"/></svg>Share app</button></div>
+      <div class="prow"><span>Text size</span><div class="fsz" role="group" aria-label="Text size"><button type="button" data-fs="-1" aria-label="Smaller text">A−</button><span class="fs-val"></span><button type="button" data-fs="1" aria-label="Larger text">A+</button></div></div>
+      <label class="prow"><span>Match phone text size</span><input type="checkbox" id="fsPhone" class="switch"></label>
+      <label class="prow"><span>Animations (battery)</span><input type="checkbox" id="themeAnim" class="switch"></label>
+      <label class="prow"><span>See-through panels</span><input type="checkbox" id="themeSee" class="switch"></label>
+      <label class="prow"><span>Plain background</span><input type="checkbox" id="themePlain" class="switch"></label>
+      <label class="prow"><span>Upcoming bills in Entries</span><input type="checkbox" id="showBills" class="switch"></label>
+      <label class="prow wide-only"><span>Swap sides</span><input type="checkbox" id="swapSides" class="switch"></label>
+      <details class="section pdet" data-sec="data">
+          <summary><h2>Your data</h2></summary>
+          <div class="file-box">
+            <div class="file-name">Data file: <b>Budget Crisis data.json</b></div>
+            <div class="muted small" id="fileInfo">Checking…</div>
+            <div class="row-btns">
+              <a id="fileOpen" class="btn small" target="_blank" rel="noopener">Show in Drive</a>
+              <button type="button" id="fileSwitch" class="btn small">Switch file…</button>
+              <button type="button" id="fileNew" class="btn small">Start a new file</button>
+            </div>
+          </div>
+          <p class="muted small" id="backupStatus"></p>
+          <div class="row-btns">
+            <button id="importBtn" class="btn">Import from CSV</button>
+            <button id="backupDrive" class="btn">Save a spreadsheet copy to Drive</button>
+            <input id="importFile" type="file" accept=".csv,text/csv" hidden>
+            <button id="exportCsv" class="btn">Download this cycle (CSV)</button>
+          </div>
+          <p id="copyLink" class="small"></p>
+        </details>
+      <details class="section pdet" data-sec="account">
+          <summary><h2>Account</h2></summary>
+          <p class="muted" id="whoami"></p>
+          <div class="row-btns"><button id="signOut" class="btn">Sign out</button></div>
+        </details>
+      <details class="section pdet" data-sec="updates">
+          <summary><h2>Update log</h2><span id="logLatest" class="muted small"></span></summary>
+          <div id="updateLog" class="update-log"></div>
+        </details>
+      <details class="section pdet" data-sec="about">
+          <summary><h2>About</h2><span class="muted small" id="aboutVer"></span></summary>
+          <div class="about">
+            <p><b>Budget Crisis</b> tracks what each of you buys on your own cards and how much the joint account owes you back before each card closes.</p>
+            <ul class="about-list">
+              <li><b>Your data</b> lives in one file in your Google Drive, "Budget Crisis data.json". There's no Budget Crisis server and no account besides Google.</li>
+              <li><b>Google access</b> is limited to files this app made or that you picked, nothing else in your Drive.</li>
+              <li><b>No AI, no ads, no tracking.</b> Category suggestions are simple rules that run on your phone.</li>
+              <li><b>On this phone only:</b> your theme, text sizes and layout switches, plus a copy of the data so the app opens fast.</li>
+            </ul>
+            <p class="small"><a href="privacy.html" target="_blank" rel="noopener">Privacy details</a></p>
+            <p class="muted small">Made by Gravy for the household. Version <span class="about-ver"></span>.</p>
+          </div>
+        </details>
+    </dialog>
     </header>
 
     <div id="syncBanner" class="sync-banner" hidden>
@@ -206,115 +259,6 @@
       </section>
 
       <!-- Settings -->
-      <section id="settings" class="stack">
-        <details class="card section" data-sec="appearance" open>
-          <summary><h2>Appearance</h2></summary>
-          <div class="set-row">
-            <div><div>Text size</div><div class="muted small fs-note"></div></div>
-            <div class="textsize" role="group" aria-label="Text size">
-              <button type="button" class="btn small" data-fs="-1" aria-label="Smaller text">A<sup>−</sup></button>
-              <span class="fs-val"></span>
-              <button type="button" class="btn small" data-fs="1" aria-label="Larger text">A<sup>+</sup></button>
-              <button type="button" class="btn small" data-fs="0">Match phone</button>
-            </div>
-          </div>
-          <div class="set-row">
-            <div><div>Theme</div><div class="muted small" id="themeNow"></div></div>
-            <button type="button" id="themeChange" class="btn small" aria-expanded="false" aria-controls="themePanel">Change</button>
-          </div>
-          <div id="themePanel" class="theme-panel" hidden>
-            <div id="themeGrid" class="theme-grid" role="group" aria-label="Themes"></div>
-            <button type="button" id="themeDone" class="btn small theme-done">Done</button>
-          </div>
-          <div class="set-sub">Theme effects</div>
-          <label class="set-row toggle-row">
-            <div><div>Animated backgrounds</div><div class="muted small">Themes with a ⚡ badge move, which uses a bit more battery. Off stops all movement.</div></div>
-            <input type="checkbox" id="themeAnim" class="switch">
-          </label>
-          <label class="set-row toggle-row">
-            <div><div>See-through panels</div><div class="muted small">Lyric Buddy style: the background shows through. Harder to read on busy themes.</div></div>
-            <input type="checkbox" id="themeSee" class="switch">
-          </label>
-          <label class="set-row toggle-row">
-            <div><div>Plain background</div><div class="muted small">Keep the theme's colours, drop its background art.</div></div>
-            <input type="checkbox" id="themePlain" class="switch">
-          </label>
-          <div class="set-sub">Layout</div>
-          <label class="set-row toggle-row">
-            <div><div>Show upcoming bills in Entries</div><div class="muted small">Lists recurring bills that haven't posted yet, greyed out.</div></div>
-            <input type="checkbox" id="showBills" class="switch">
-          </label>
-          <label class="set-row toggle-row">
-            <div><div>Swap sides</div><div class="muted small">Entries on the left, totals on the right (wide screens).</div></div>
-            <input type="checkbox" id="swapSides" class="switch">
-          </label>
-        </details>
-
-
-
-
-        <details class="card section" data-sec="data">
-          <summary><h2>Your data</h2></summary>
-          <div class="file-box">
-            <div class="file-name">Data file: <b>Budget Crisis data.json</b></div>
-            <div class="muted small" id="fileInfo">Checking…</div>
-            <div class="row-btns">
-              <a id="fileOpen" class="btn small" target="_blank" rel="noopener">Show in Drive</a>
-              <button type="button" id="fileSwitch" class="btn small">Switch file…</button>
-              <button type="button" id="fileNew" class="btn small">Start a new file</button>
-            </div>
-          </div>
-          <p class="muted small" id="backupStatus"></p>
-          <div class="row-btns">
-            <button id="importBtn" class="btn">Import from CSV</button>
-            <button id="backupDrive" class="btn">Save a spreadsheet copy to Drive</button>
-            <input id="importFile" type="file" accept=".csv,text/csv" hidden>
-            <button id="exportCsv" class="btn">Download this cycle (CSV)</button>
-          </div>
-          <p id="copyLink" class="small"></p>
-        </details>
-
-        <details class="card section" data-sec="share">
-          <summary><h2>Share this app</h2></summary>
-          <p class="muted small">Scan with another phone's camera to open Budget Crisis. Sharing the app shares none of your data: each household signs in with its own Google account and gets its own private file. To let someone into <i>your</i> numbers, add them under Manage › People.</p>
-          <div class="share-box">
-            <div id="shareQR" class="share-qr"></div>
-            <div class="share-side">
-              <div id="shareUrl" class="small share-url"></div>
-              <div class="row-btns">
-                <button type="button" id="shareApp" class="btn primary">Share link</button>
-                <button type="button" id="copyAppLink" class="btn">Copy</button>
-              </div>
-            </div>
-          </div>
-        </details>
-
-        <details class="card section" data-sec="account">
-          <summary><h2>Account</h2></summary>
-          <p class="muted" id="whoami"></p>
-          <div class="row-btns"><button id="signOut" class="btn">Sign out</button></div>
-        </details>
-
-        <details class="card section" data-sec="updates">
-          <summary><h2>Update log</h2><span id="logLatest" class="muted small"></span></summary>
-          <div id="updateLog" class="update-log"></div>
-        </details>
-
-        <details class="card section" data-sec="about">
-          <summary><h2>About</h2><span class="muted small" id="aboutVer"></span></summary>
-          <div class="about">
-            <p><b>Budget Crisis</b> tracks what each of you buys on your own cards and how much the joint account owes you back before each card closes.</p>
-            <ul class="about-list">
-              <li><b>Your data</b> lives in one file in your Google Drive, "Budget Crisis data.json". There's no Budget Crisis server and no account besides Google.</li>
-              <li><b>Google access</b> is limited to files this app made or that you picked, nothing else in your Drive.</li>
-              <li><b>No AI, no ads, no tracking.</b> Category suggestions are simple rules that run on your phone.</li>
-              <li><b>On this phone only:</b> your theme, text sizes and layout switches, plus a copy of the data so the app opens fast.</li>
-            </ul>
-            <p class="small"><a href="privacy.html" target="_blank" rel="noopener">Privacy details</a></p>
-            <p class="muted small">Made by Gravy for the household. Version <span class="about-ver"></span>.</p>
-          </div>
-        </details>
-      </section>
     </main>
 
     <nav class="tabs-bottom">
@@ -325,6 +269,28 @@
       <button data-go="manage"><span>⇄</span>Manage</button>
     </nav>
   </div>
+
+  <dialog id="themeDialog" class="sheet theme-sheet" aria-labelledby="themeH">
+    <div class="sheet-head"><h2 id="themeH">Color scheme</h2><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
+    <p class="muted small theme-hint" id="themeNow"></p>
+    <div id="themeGrid" class="theme-grid" role="group" aria-label="Themes"></div>
+  </dialog>
+
+  <dialog id="shareDialog" class="sheet share-sheet" aria-labelledby="shareH">
+    <div class="sheet-head"><h2 id="shareH">Share this app</h2><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
+    <div class="share-body"><p class="muted small">Scan with another phone's camera to open Budget Crisis. Sharing the app shares none of your data: each household signs in with its own Google account and gets its own private file. To let someone into <i>your</i> numbers, add them under Manage › People.</p>
+          <div class="share-box">
+            <div id="shareQR" class="share-qr"></div>
+            <div class="share-side">
+              <div id="shareUrl" class="small share-url"></div>
+              <div class="row-btns">
+                <button type="button" id="shareApp" class="btn primary">Share link</button>
+                <button type="button" id="copyAppLink" class="btn">Copy</button>
+              </div>
+            </div>
+          </div>
+        </div>
+  </dialog>
 
   <!-- ===== Purchase form ===== -->
   <dialog id="entryDialog" class="sheet">
@@ -479,6 +445,16 @@
 [
  [
   "12/19/26",
+  "1.48",
+  [
+   "Settings is now a small pop-up under the gear (like Lyric Buddy) instead of a full screen; tap outside it to close",
+   "Themes opens a Color scheme window with bigger preview tiles; ⚡ marks the animated ones",
+   "Share app opens in its own window",
+   "Text size: new Match phone text size switch"
+  ]
+ ],
+ [
+  "12/19/26",
   "1.47",
   [
    "The following themes have been updated: FrostyWheat, SMES, Star Walk, Star Walk Computer",
@@ -597,10 +573,10 @@
  ]
 ]
 </script>
-  <script src="config.js?v=47"></script>
+  <script src="config.js?v=48"></script>
   <script src="https://accounts.google.com/gsi/client" async></script>
-  <script src="themes-fx.js?v=47"></script>
-  <script src="qrcode.js?v=47" defer></script>
-  <script src="app.js?v=47"></script>
+  <script src="themes-fx.js?v=48"></script>
+  <script src="qrcode.js?v=48" defer></script>
+  <script src="app.js?v=48"></script>
 </body>
 </html>
