@@ -47,7 +47,7 @@ html.themed.plainbg #wx, html.themed.plainbg #stars { display: none !important; 
 .theme-grid .thbat { position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; line-height: 1; background: #FFD43B; color: #1d1d1f; box-shadow: 0 1px 3px rgba(0,0,0,.35); }
 html.noanim .theme-grid .thbat { filter: grayscale(1); opacity: .6; }
 
-/* ---------- Everything below is copied from the Theme Kit (theme-kit/themes.css + theme-effects.css), renamed to Budget Crisis's parts ---------- */
+/* ---------- Everything below is copied from the Theme Kit (theme-kit/themes.css + theme-effects.css), renamed to Budget Pal's parts ---------- */
 @property --rp{syntax:"<length>";inherits:false;initial-value:0px}
 @property --rq{syntax:"<length>";inherits:false;initial-value:0px}
 /* ===== animated backgrounds (theme-effects.css) ===== */
@@ -447,7 +447,7 @@ html.themed[data-scheme="monokai"] body::before,html.themed[data-scheme="termina
 /* ===== shared: nord,sakura,synthwave ===== */
 html.themed[data-scheme="synthwave"] body::after,html.themed[data-scheme="nord"] body::after,html.themed[data-scheme="sakura"] body::after{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none}
 
-/* ---------- Readability (Budget Crisis) ----------
+/* ---------- Readability (Budget Pal) ----------
    Lyric Buddy makes its panels see-through so the background art shows.
    Here panels are solid by default; "See-through panels" in Settings brings
    the Lyric look back. :not(#_) only raises priority over the rules above. */

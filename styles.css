@@ -761,3 +761,9 @@ html.themed[data-scheme="startrek"] #themeDialog .theme-grid button, html.themed
 html.themed[data-scheme="startrek"] #themeDialog .theme-grid .thp u { border-radius: 50% !important; }
 html.themed dialog.sheet.theme-sheet, html.themed dialog.sheet.share-sheet { background-color: var(--surface, var(--card)) !important; }
 html:not(#_):not(#_) dialog.sheet:is(.setpop, .theme-sheet, .share-sheet) { background-color: var(--surface, var(--card)) !important; }
+
+/* ---------- Power saving: background animations freeze while paused ---------- */
+html.bcidle *, html.bcidle *::before, html.bcidle *::after { animation-play-state: paused !important; }
+html.bcidle .topbar.saving .cycle-nav::after { animation-play-state: running !important; } /* the saving spinner keeps turning */
+.setpop .anim-sub > span { font-weight: 500; font-size: 14px; color: var(--muted); padding-left: 12px; }
+html.noanim .setpop .anim-sub { display: none; }

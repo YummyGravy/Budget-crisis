@@ -1,4 +1,4 @@
-/* Budget Crisis — household purchase & reimbursement tracker */
+/* Budget Pal — household purchase & reimbursement tracker */
 (() => {
 'use strict';
 
@@ -30,7 +30,7 @@ const CATEGORY_RULES = [
   ['Fun', ['movie', 'concert', 'game', 'liquor', 'wine', 'brewery']],
 ];
 
-const APP_VERSION = '1.48'; // bump with each release (matches the ?v= number in index.html)
+const APP_VERSION = '1.50'; // bump with each release (matches the ?v= number in index.html)
 // ---------- Setup ----------
 const byName = (a, b) => String(a).localeCompare(String(b), undefined, { sensitivity: 'base' });
 const $ = (s, el = document) => el.querySelector(s);
@@ -191,7 +191,8 @@ function debounce(fn, ms) { let t; return (...a) => { clearTimeout(t); t = setTi
 // =====================================================================
 const CFG = window.BUDGET_CONFIG || {};
 const SCOPE = 'https://www.googleapis.com/auth/drive.file';
-const FILE_NAME = 'Budget Crisis data.json';
+const FILE_NAME = 'Budget Pal data.json';
+const OLD_FILE_NAMES = ['Budget Crisis data.json']; // files made before the rename still count
 const DRIVE = 'https://www.googleapis.com/drive/v3';
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3';
 const LS = { token: 'bc_token', file: 'bc_file', email: 'bc_email', cache: 'bc_cache', pending: 'bc_pending' };
@@ -242,7 +243,7 @@ async function gfetch(url, opts = {}) {
   if (res.status === 401) { store.del(LS.token); throw needsTap('Your Google sign-in expired. Tap "Continue with Google".'); }
   if (!res.ok) {
     let msg = String(res.status); try { msg = (await res.json()).error?.message || msg; } catch {}
-    if (res.status === 404) throw Object.assign(new Error('Couldn\'t find the Budget Crisis file in Drive. It may have been deleted, or it isn\'t shared with this Google account.'), { notFound: true });
+    if (res.status === 404) throw Object.assign(new Error('Couldn\'t find the Budget Pal file in Drive. It may have been deleted, or it isn\'t shared with this Google account.'), { notFound: true });
     throw new Error('Google Drive: ' + msg);
   }
   return res;
@@ -250,15 +251,15 @@ async function gfetch(url, opts = {}) {
 const q = s => encodeURIComponent(s);
 async function aboutMe() { return (await (await gfetch(`${DRIVE}/about?fields=user(emailAddress,displayName)`)).json()).user; }
 async function findFiles() {
-  const r = await gfetch(`${DRIVE}/files?q=${q(`name='${FILE_NAME}' and trashed=false`)}&orderBy=modifiedTime desc&fields=files(id,modifiedTime)&supportsAllDrives=true&includeItemsFromAllDrives=true`);
+  const r = await gfetch(`${DRIVE}/files?q=${q(`(${[FILE_NAME, ...OLD_FILE_NAMES].map(n => `name='${n}'`).join(' or ')}) and trashed=false`)}&orderBy=modifiedTime desc&fields=files(id,modifiedTime)&supportsAllDrives=true&includeItemsFromAllDrives=true`);
   return (await r.json()).files || [];
 }
 async function fileMeta(id) {
-  return (await gfetch(`${DRIVE}/files/${id}?fields=version,trashed,owners(emailAddress,displayName)&supportsAllDrives=true`)).json();
+  return (await gfetch(`${DRIVE}/files/${id}?fields=name,version,trashed,owners(emailAddress,displayName)&supportsAllDrives=true`)).json();
 }
 async function readFile(id) {
   const [meta, data] = await Promise.all([fileMeta(id), gfetch(`${DRIVE}/files/${id}?alt=media&supportsAllDrives=true`).then(r => r.json())]);
-  if (meta.trashed) throw Object.assign(new Error('The Budget Crisis file is in the Drive trash. Restore it from drive.google.com → Trash.'), { notFound: true });
+  if (meta.trashed) throw Object.assign(new Error('The Budget Pal file is in the Drive trash. Restore it from drive.google.com → Trash.'), { notFound: true });
   return { meta, data };
 }
 async function writeFile(id, data) {
@@ -273,7 +274,7 @@ async function createDriveFile(meta, body, contentType) {
   return (await r.json()).id;
 }
 async function shareFile(id, email) {
-  await gfetch(`${DRIVE}/files/${id}/permissions?sendNotificationEmail=true&supportsAllDrives=true&emailMessage=${q('Budget Crisis: open the app and choose "Open the file shared with me".')}`,
+  await gfetch(`${DRIVE}/files/${id}/permissions?sendNotificationEmail=true&supportsAllDrives=true&emailMessage=${q('Budget Pal: open the app and choose "Open the file shared with me".')}`,
     { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ role: 'writer', type: 'user', emailAddress: email }) });
 }
 
@@ -292,7 +293,7 @@ async function pickSharedFile() {
     new P.PickerBuilder()
       .setAppId(String(CFG.googleProjectNumber)).setOAuthToken(token).setDeveloperKey(CFG.googleApiKey)
       .setOrigin(location.protocol + '//' + location.host)
-      .addView(shared).addView(mine).setTitle(`Pick "${FILE_NAME}"`)
+      .addView(shared).addView(mine).setTitle('Pick your Budget Pal data file')
       .setCallback(d => {
         if (d.action === P.Action.PICKED) resolve(d.docs[0].id);
         else if (d.action === P.Action.CANCEL) resolve(null);
@@ -587,7 +588,7 @@ async function loadData() {
   const { meta, data } = await readFile(state.fileId);
   state.owner = meta.owners?.[0] || null;
   const d = normalize(data);
-  if (d.app !== 'budget-crisis' || !Array.isArray(data.purchases)) throw new Error('That file isn\'t a Budget Crisis data file.');
+  if (d.app !== 'budget-crisis' || !Array.isArray(data.purchases)) throw new Error('That file isn\'t a Budget Pal data file.');
   useData(d, meta.version);
   setSync('ok');
 }
@@ -823,13 +824,13 @@ async function createNewFile(btn) {
   btn.disabled = true; btn.textContent = 'Creating…';
   try {
     await tok;
-    const id = await createDriveFile({ name: FILE_NAME, mimeType: 'application/json', description: 'Data for the Budget Crisis app. Don\'t edit by hand.' },
+    const id = await createDriveFile({ name: FILE_NAME, mimeType: 'application/json', description: 'Data for the Budget Pal app. Don\'t edit by hand.' },
       JSON.stringify(newFileData(settings, starters)), 'application/json');
     state.fileId = id; store.set(LS.file, id);
     if (email) { try { await shareFile(id, email); toast(`Shared with ${email}`); } catch (e) { toast('Created the file, but sharing failed: ' + friendlyError(e), true); } }
     await connect();
   } catch (e) { toast(friendlyError(e), true); }
-  finally { btn.disabled = false; btn.textContent = 'Start a new Budget Crisis file'; }
+  finally { btn.disabled = false; btn.textContent = 'Start a new Budget Pal file'; }
 }
 // ---------- Which data file this phone uses (Settings › Your data) ----------
 async function renderFileInfo() {
@@ -838,6 +839,7 @@ async function renderFileInfo() {
   try {
     const m = await (await gfetch(`${DRIVE}/files/${state.fileId}?fields=name,modifiedTime,owners(emailAddress,displayName)&supportsAllDrives=true`)).json();
     const owner = m.owners?.[0], mine = owner?.emailAddress?.toLowerCase() === state.email;
+    if (m.name) { state.fileName = m.name; $('#fileNameShown').textContent = m.name; }
     const when = new Date(m.modifiedTime);
     const saved = isNaN(when) ? '' : ` · last saved ${when.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}, ${when.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`;
     $('#fileInfo').textContent = `${mine ? 'Yours' : `Shared by ${owner?.displayName || owner?.emailAddress || 'someone'}`}${saved}`;
@@ -845,7 +847,7 @@ async function renderFileInfo() {
 }
 async function switchDataFile() {
   if (state.pending.length) return toast('Wait for your changes to finish saving first.', true);
-  if (!(await confirmBox('Switch data file?', 'Pick another Budget Crisis file from Drive. This phone will use that one from now on. The current file isn\'t changed or deleted.', 'Choose file'))) return;
+  if (!(await confirmBox('Switch data file?', 'Pick another Budget Pal file from Drive. This phone will use that one from now on. The current file isn\'t changed or deleted.', 'Choose file'))) return;
   try {
     const id = await pickSharedFile();
     if (!id) return;
@@ -1383,7 +1385,7 @@ function renderSettings() {
   if (!f.contains(document.activeElement))
     for (const k of ['cycle_income', 'cycle_start_day', 'reminder_days']) f.elements[k].value = state.settings[k];
   const owner = state.owner ? (state.owner.emailAddress === state.email ? 'your' : `${state.owner.displayName || state.owner.emailAddress}'s`) : 'a shared';
-  $('#backupStatus').innerHTML = `Everything is saved in <b>${esc(FILE_NAME)}</b> in ${esc(owner)} Google Drive. Drive keeps earlier versions of it automatically.
+  $('#backupStatus').innerHTML = `Everything is saved in <b>${esc(state.fileName || FILE_NAME)}</b> in ${esc(owner)} Google Drive. Drive keeps earlier versions of it automatically.
     ${state.fileId ? `<a href="https://drive.google.com/file/d/${encodeURIComponent(state.fileId)}/view" target="_blank" rel="noopener">Open in Drive</a>` : ''}`;
   $('#whoami').textContent = `Signed in as ${state.me || '?'} (${state.email}).`;
   $('#swapSides').checked = document.body.classList.contains('swapped');
@@ -1640,7 +1642,7 @@ async function saveSpreadsheetCopy() {
     const lines = [['Date', 'Expense', 'Amount', 'Owed', 'Paid', 'Category', 'Notes', 'Paid back on', 'Auto'].join(',')];
     for (const p of rows) lines.push([p.purchase_date, qq(p.description), Number(p.amount).toFixed(2), p.payer, p.settled ? 'TRUE' : 'FALSE',
       qq(p.category), qq(p.notes), p.transfer_id ? paidOn.get(p.transfer_id) || '' : '', p.recurring_id ? 'TRUE' : ''].join(','));
-    const id = await createDriveFile({ name: `Budget Crisis copy ${todayISO()}`, mimeType: 'application/vnd.google-apps.spreadsheet' }, lines.join('\n'), 'text/csv');
+    const id = await createDriveFile({ name: `Budget Pal copy ${todayISO()}`, mimeType: 'application/vnd.google-apps.spreadsheet' }, lines.join('\n'), 'text/csv');
     toast(`Saved a spreadsheet with ${rows.length} entries to your Drive`);
     $('#copyLink').innerHTML = `<a href="https://docs.google.com/spreadsheets/d/${encodeURIComponent(id)}" target="_blank" rel="noopener">Open the copy</a>`;
   } catch (e) { if (e.needsTap) setSync('signedout'); toast(friendlyError(e), true); }
@@ -1657,7 +1659,7 @@ function exportCsv() {
   }
   const blob = new Blob([lines.join('\n')], { type: 'text/csv' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
-  a.download = `budget-crisis-${state.cycleStart}-to-${cycleEnd(state.cycleStart)}.csv`; a.click();
+  a.download = `budget-pal-${state.cycleStart}-to-${cycleEnd(state.cycleStart)}.csv`; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
@@ -1699,13 +1701,13 @@ function renderThemes() {
     const tile = (id, name, bg, surf, acc, k) => `<button type="button" data-theme="${id}" aria-label="${esc(name)}">
       <span class="thp" style="background:${bg}"><i style="background:${surf}"><b style="background:${acc}"></b><u style="background:${k[0]};--o:${k[1]};--w:${k[2]};--z:${k[3]}"></u></i></span>
       <span class="thn"><span>${esc(name)}</span>${ANIMATED_THEMES.includes(id) ? '<span class="thbolt" title="Animated: uses a bit more battery" aria-label="Animated, uses more battery">⚡</span>' : ''}</span></button>`;
-    grid.innerHTML = tile('default', 'Budget Crisis', '#f6f5f2', '#ffffff', '#2f6f5e', ['#3d6fb6', '#b4527a', '#c27c2c', '#3f8f63'])
+    grid.innerHTML = tile('default', 'Budget Pal', '#f6f5f2', '#ffffff', '#2f6f5e', ['#3d6fb6', '#b4527a', '#c27c2c', '#3f8f63'])
       + THEMES.slice().sort((a, b) => a[1].localeCompare(b[1], undefined, { sensitivity: 'base' }))
         .map(t => tile(t[0], t[1], t[3], t[4], t[8], t[13])).join('');
   }
   $$('#themeGrid [data-theme]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.theme === cur)));
   const t = THEMES.find(x => x[0] === cur);
-  $('#themeNow').textContent = `Now using ${t ? t[1] : 'Budget Crisis (default)'}. Saved on this phone only. ⚡ = animated, uses more battery.`;
+  $('#themeNow').textContent = `Now using ${t ? t[1] : 'Budget Pal (default)'}. Saved on this phone only. ⚡ = animated, uses more battery.`;
   $('#themeAnim').checked = !document.documentElement.classList.contains('noanim');
   $('#themePlain').checked = document.documentElement.classList.contains('plainbg');
   $('#themeSee').checked = document.documentElement.classList.contains('seethru');
@@ -1864,6 +1866,44 @@ function renderCalcHist() {
   $('#calcMore').hidden = all.length <= calc.shown;
 }
 function openCalc() { calc.shown = 60; renderCalcHist(); calcShow(); $('#calcDialog').showModal(); }
+// ---------- Power saving ----------
+// Animated themes freeze after 30 s with no touches (any tap, scroll or key wakes them), and stay
+// frozen while the battery is at 20% or lower and not charging (where the phone's browser reports it).
+const ANIM_IDLE_MS = 30000;
+let animIdleTimer = 0, animBattLow = false, animLastWake = 0;
+function animPrefs() { return { idle: store.get('bc_anim_idle') ?? true, batt: store.get('bc_anim_batt') ?? true }; }
+function setAnimPaused(on) {
+  const de = document.documentElement, was = de.classList.contains('bcidle');
+  de.classList.toggle('bcidle', on);
+  if (was && !on) window.bgCheck?.(); // restart the drawn backgrounds (Star Walk, Motherboard)
+}
+function wakeAnim(force) {
+  const now = Date.now();
+  if (!force && now - animLastWake < 400) return; // scrolling fires a lot; once in a while is plenty
+  animLastWake = now;
+  clearTimeout(animIdleTimer);
+  const p = animPrefs();
+  if (p.batt && animBattLow) return setAnimPaused(true);
+  setAnimPaused(false);
+  if (p.idle) animIdleTimer = setTimeout(() => setAnimPaused(true), ANIM_IDLE_MS);
+}
+function wirePowerSave() {
+  const p = animPrefs();
+  $('#animIdle').checked = p.idle; $('#animBatt').checked = p.batt;
+  $('#animIdle').addEventListener('change', e => { store.set('bc_anim_idle', e.target.checked); wakeAnim(true); });
+  $('#animBatt').addEventListener('change', e => { store.set('bc_anim_batt', e.target.checked); wakeAnim(true); });
+  ['pointerdown', 'keydown', 'wheel', 'touchmove'].forEach(ev => document.addEventListener(ev, () => wakeAnim(), { passive: true, capture: true }));
+  document.addEventListener('scroll', () => wakeAnim(), { passive: true, capture: true });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) wakeAnim(true); });
+  try {
+    navigator.getBattery?.().then(b => {
+      const upd = () => { animBattLow = !b.charging && b.level <= 0.2; wakeAnim(true); };
+      b.addEventListener('levelchange', upd); b.addEventListener('chargingchange', upd); upd();
+    }).catch(() => {});
+  } catch (e) {}
+  wakeAnim(true);
+}
+
 function wireCalc() {
   $('#calcBtn').addEventListener('click', openCalc);
   $('#calcKeys').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) calcKey(b.dataset.k); });
@@ -1904,7 +1944,7 @@ async function copyAppLink(quiet = false) {
   catch { if (!quiet) toast(appUrl()); }
 }
 async function shareApp() {
-  const data = { title: 'Budget Crisis', text: 'Budget Crisis: our shared purchase tracker', url: appUrl() };
+  const data = { title: 'Budget Pal', text: 'Budget Pal: our shared purchase tracker', url: appUrl() };
   if (navigator.share) { try { await navigator.share(data); } catch (e) { if (e.name !== 'AbortError') copyAppLink(); } }
   else copyAppLink();
 }
@@ -2095,6 +2135,7 @@ function wireUI() {
     if (await confirmBox('Sign out on this phone?', text, n ? 'Sign out anyway' : 'Sign out')) signOutDevice();
   });
   wireCalc();
+  wirePowerSave();
 
   $$('[data-go]').forEach(b => b.addEventListener('click', () => go(b.dataset.go)));
   matchMedia('(min-width: 720px)').addEventListener('change', () => go(document.body.dataset.view));

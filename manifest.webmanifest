@@ -1,6 +1,6 @@
 {
-  "name": "Budget Crisis",
-  "short_name": "Budget Crisis",
+  "name": "Budget Pal",
+  "short_name": "Budget Pal",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

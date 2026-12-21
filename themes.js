@@ -1,4 +1,4 @@
-/* Theme engine copied from the Theme Kit (theme-kit/theme-engine.js). Budget Crisis keeps its
+/* Theme engine copied from the Theme Kit (theme-kit/theme-engine.js). Budget Pal keeps its
    own look as "Default"; the picked theme is saved per device. */
 /* Lyric Buddy theme engine: THEMES table, CSS-variable generator, setScheme(id), FONTS + Google Fonts loader.
    Copy as-is; change the localStorage key ("lyricbuilder.theme") for a new app. */
@@ -17,7 +17,7 @@ function loadFont(f){if(FL[f])return;FL[f]=1;var l=document.createElement("link"
 function applyFonts(id){var f=FONTS[id]||FONTS.dreamcast,r=document.documentElement.style;loadFont(f[0]);loadFont(f[1]);r.setProperty("--hf",'"'+f[0]+'"');r.setProperty("--lyf",'"'+f[1]+'"');r.setProperty("--lys",String(f[2]||1))}
 (function(){var s0=window.setScheme;window.setScheme=function(id){var t=s0(id);applyFonts(t[0]);return t};})();
 
-/* ---------- Budget Crisis glue ---------- */
+/* ---------- Budget Pal glue ---------- */
 var ANIMATED_THEMES=["dreamcast", "xbox", "gravy", "startrek", "synthwave", "nord", "ocean", "forestrain", "sakura", "winter", "spring", "fall", "matrix"];
 window.setTheme=function(id){
   var de=document.documentElement;
