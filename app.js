@@ -30,7 +30,7 @@ const CATEGORY_RULES = [
   ['Fun', ['movie', 'concert', 'game', 'liquor', 'wine', 'brewery']],
 ];
 
-const APP_VERSION = '1.50'; // bump with each release (matches the ?v= number in index.html)
+const APP_VERSION = '1.51'; // bump with each release (matches the ?v= number in index.html)
 // ---------- Setup ----------
 const byName = (a, b) => String(a).localeCompare(String(b), undefined, { sensitivity: 'base' });
 const $ = (s, el = document) => el.querySelector(s);
