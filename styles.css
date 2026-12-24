@@ -385,8 +385,8 @@ html { interpolate-size: allow-keywords; }
 /* Background save: the refresh icon spins while changes are being written */
 /* Saving: a small spinner beside the dates while changes are written to Drive */
 .topbar .cycle-nav { position: relative; }
-.topbar.saving .cycle-nav::after { content: ''; position: absolute; right: -10px; top: 50%; width: 9px; height: 9px; margin-top: -5px; border: 2px solid var(--accent); border-right-color: transparent; border-radius: 50%; animation: bcspin .8s linear infinite; }
-@keyframes bcspin { to { transform: rotate(360deg); } }
+.topbar.saving .cycle-nav::after { content: ''; position: absolute; right: -10px; top: 50%; width: 9px; height: 9px; margin-top: -5px; border: 2px solid var(--accent); border-right-color: transparent; border-radius: 50%; animation: bpspin .8s linear infinite; }
+@keyframes bpspin { to { transform: rotate(360deg); } }
 
 /* Entry filters: Name and Category dropdowns, then search */
 .fsel { flex: 1 1 0; min-width: 0; appearance: none; -webkit-appearance: none; border: 1px solid var(--line); border-radius: 99px; background-color: var(--card); color: var(--ink); font: inherit; font-size: 14px; padding: 7px 30px 7px 12px; height: 36px; text-overflow: ellipsis;
@@ -648,8 +648,8 @@ details.owed:not([open]) { align-self: start; }
 .theme-done { display: block; margin: 10px 0 4px auto; }
 
 /* The theme picker and the entries' open-row tint ease in too */
-.theme-panel:not([hidden]) { animation: bcReveal var(--open-time) var(--open-ease); }
-@keyframes bcReveal { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+.theme-panel:not([hidden]) { animation: bpReveal var(--open-time) var(--open-ease); }
+@keyframes bpReveal { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
 #list details.entry-d > summary.entry { transition: background-color .3s ease; }
 @media (prefers-reduced-motion: reduce) { .theme-panel:not([hidden]) { animation: none; } }
 
@@ -699,9 +699,9 @@ dialog.sheet.setpop {
   max-height: calc(100dvh / var(--z, 1) - 140px); overflow-y: auto; overscroll-behavior: contain;
   padding: 6px 16px 8px; border: 1px solid var(--line); border-radius: 18px;
   box-shadow: 0 16px 36px -10px rgba(0,0,0,.45);
-  animation: bcPop .22s var(--open-ease, ease-out);
+  animation: bpPop .22s var(--open-ease, ease-out);
 }
-@keyframes bcPop { from { opacity: 0; transform: translateY(-6px) scale(.98); } to { opacity: 1; transform: none; } }
+@keyframes bpPop { from { opacity: 0; transform: translateY(-6px) scale(.98); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { dialog.sheet.setpop { animation: none; } }
 .setpop .pacts { display: flex; gap: 10px; padding: 10px 0 12px; }
 .setpop .pact { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 10px;
@@ -763,7 +763,7 @@ html.themed dialog.sheet.theme-sheet, html.themed dialog.sheet.share-sheet { bac
 html:not(#_):not(#_) dialog.sheet:is(.setpop, .theme-sheet, .share-sheet) { background-color: var(--surface, var(--card)) !important; }
 
 /* ---------- Power saving: background animations freeze while paused ---------- */
-html.bcidle *, html.bcidle *::before, html.bcidle *::after { animation-play-state: paused !important; }
-html.bcidle .topbar.saving .cycle-nav::after { animation-play-state: running !important; } /* the saving spinner keeps turning */
+html.bpidle *, html.bpidle *::before, html.bpidle *::after { animation-play-state: paused !important; }
+html.bpidle .topbar.saving .cycle-nav::after { animation-play-state: running !important; } /* the saving spinner keeps turning */
 .setpop .anim-sub > span { font-weight: 500; font-size: 14px; color: var(--muted); padding-left: 12px; }
 html.noanim .setpop .anim-sub { display: none; }

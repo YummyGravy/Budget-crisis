@@ -5,7 +5,7 @@
 A small shared purchase tracker for a household. Each person buys things on their own card; the app works out what the joint account owes each of them back before their card closes.
 
 - Runs entirely in the browser (installable as a home-screen app). Hosted on GitHub Pages.
-- All data lives in one file, **Budget Pal data.json** (files made before the rename are called **Budget Crisis data.json** and still work), in the owner's Google Drive, shared with the other people in the household.
+- All data lives in one file, **Budget Pal data.json**, in the owner's Google Drive, shared with the other people in the household.
 - Google access uses the `drive.file` permission only: the app can open files it created or that you picked, nothing else in your Drive.
 - No server, no AI, no ads, no tracking.
 
@@ -29,7 +29,7 @@ Never upload personal exports (purchase history CSVs, the client-secret JSON fro
 4. Old history can be brought in from **Settings › Your data › Import from CSV**.
 
 ## Your data
-- Don't edit the JSON by hand, rename it, or move it to the trash.
+- Don't edit the JSON by hand or move it to the trash. If it's renamed, the app gives it its proper name back the next time it opens.
 - Drive keeps earlier versions of the file (Drive → the file → **Manage versions**).
 - **Settings › Your data › Save a spreadsheet copy to Drive** makes a normal Google Sheet of every entry.
 - Changes save in the background; if there's no signal they wait on the phone and save later.

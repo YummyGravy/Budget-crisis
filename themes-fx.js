@@ -25,7 +25,7 @@ var $=function(id){return document.getElementById(id)};
 
 /* ---------- moving backgrounds: Star Trek stars, Matrix rain ---------- */
 (function(){let cv=null,ctx=null,raf=0,mode="",W=0,H=0,last=0,acc=0,S=[],D=[];const rq=matchMedia("(prefers-reduced-motion: reduce)");
- const still=()=>rq.matches||document.documentElement.classList.contains("noanim")||document.documentElement.classList.contains("bcidle");
+ const still=()=>rq.matches||document.documentElement.classList.contains("noanim")||document.documentElement.classList.contains("bpidle");
  const CH="アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲン0123456789Z:.=*+-<>|";const FS=16;
  function size(){const d=Math.min(mode==="stars"?1:1.5,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=Math.round(W*d);cv.height=Math.round(H*d);ctx.setTransform(d,0,0,d,0,0);
   if(mode==="stars"){const n=Math.round(Math.min(320,Math.max(120,W*H/4200)));while(S.length<n)S.push(mk(Math.random()));S.length=n}

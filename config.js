@@ -1,4 +1,4 @@
-// Google settings for Budget Crisis (from Google Cloud Console).
+// Google settings for Budget Pal (from Google Cloud Console).
 // None of these are passwords: they only work from https://gravyfbg.github.io
 window.BUDGET_CONFIG = {
   googleClientId: '236318419880-8iv7r4kocg185tlkup04i9vaahp5aka0.apps.googleusercontent.com',

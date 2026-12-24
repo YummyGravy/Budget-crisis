@@ -30,7 +30,7 @@ const CATEGORY_RULES = [
   ['Fun', ['movie', 'concert', 'game', 'liquor', 'wine', 'brewery']],
 ];
 
-const APP_VERSION = '1.51'; // bump with each release (matches the ?v= number in index.html)
+const APP_VERSION = '1.52'; // bump with each release (matches the ?v= number in index.html)
 // ---------- Setup ----------
 const byName = (a, b) => String(a).localeCompare(String(b), undefined, { sensitivity: 'base' });
 const $ = (s, el = document) => el.querySelector(s);
@@ -192,10 +192,9 @@ function debounce(fn, ms) { let t; return (...a) => { clearTimeout(t); t = setTi
 const CFG = window.BUDGET_CONFIG || {};
 const SCOPE = 'https://www.googleapis.com/auth/drive.file';
 const FILE_NAME = 'Budget Pal data.json';
-const OLD_FILE_NAMES = ['Budget Crisis data.json']; // files made before the rename still count
 const DRIVE = 'https://www.googleapis.com/drive/v3';
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3';
-const LS = { token: 'bc_token', file: 'bc_file', email: 'bc_email', cache: 'bc_cache', pending: 'bc_pending' };
+const LS = { token: 'bp_token', file: 'bp_file', email: 'bp_email', cache: 'bp_cache', pending: 'bp_pending' };
 const store = {
   get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
@@ -250,9 +249,27 @@ async function gfetch(url, opts = {}) {
 }
 const q = s => encodeURIComponent(s);
 async function aboutMe() { return (await (await gfetch(`${DRIVE}/about?fields=user(emailAddress,displayName)`)).json()).user; }
-async function findFiles() {
-  const r = await gfetch(`${DRIVE}/files?q=${q(`(${[FILE_NAME, ...OLD_FILE_NAMES].map(n => `name='${n}'`).join(' or ')}) and trashed=false`)}&orderBy=modifiedTime desc&fields=files(id,modifiedTime)&supportsAllDrives=true&includeItemsFromAllDrives=true`);
+async function listFiles(query) {
+  const r = await gfetch(`${DRIVE}/files?q=${q(query)}&orderBy=modifiedTime desc&fields=files(id,name,modifiedTime)&supportsAllDrives=true&includeItemsFromAllDrives=true`);
   return (await r.json()).files || [];
+}
+// Older data files get the current name (quietly; skipped if this account can't rename it)
+async function renameToCurrent(id) {
+  try {
+    await gfetch(`${DRIVE}/files/${id}?supportsAllDrives=true`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: FILE_NAME }) });
+    return true;
+  } catch (e) { return false; }
+}
+async function findFiles() {
+  const named = await listFiles(`name='${FILE_NAME}' and trashed=false`);
+  if (named.length) return named;
+  // A data file saved under an earlier name: the app can only see files it made or was given,
+  // so any JSON "... data.json" here is ours. Give it the current name so it's found directly next time.
+  const older = (await listFiles(`mimeType='application/json' and trashed=false`)).filter(f => / data\.json$/i.test(f.name || ''));
+  if (older.length) {
+    if (await renameToCurrent(older[0].id)) older[0].name = FILE_NAME;
+  }
+  return older;
 }
 async function fileMeta(id) {
   return (await gfetch(`${DRIVE}/files/${id}?fields=name,version,trashed,owners(emailAddress,displayName)&supportsAllDrives=true`)).json();
@@ -268,7 +285,7 @@ async function writeFile(id, data) {
   return (await r.json()).version;
 }
 async function createDriveFile(meta, body, contentType) {
-  const b = 'bc' + Math.random().toString(36).slice(2);
+  const b = 'bp' + Math.random().toString(36).slice(2);
   const payload = `--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${b}\r\nContent-Type: ${contentType}\r\n\r\n${body}\r\n--${b}--`;
   const r = await gfetch(`${UPLOAD}/files?uploadType=multipart&fields=id`, { method: 'POST', headers: { 'Content-Type': `multipart/related; boundary=${b}` }, body: payload });
   return (await r.json()).id;
@@ -318,7 +335,7 @@ const DEFAULT_SETTINGS = { cycle_income: 0, cycle_start_day: 1, reminder_days: 5
 
 function normalize(d) {
   d = d && typeof d === 'object' ? d : {};
-  d.app = 'budget-crisis'; d.version = 1;
+  d.app = 'budget-pal'; d.version = 1;
   d.settings = { ...DEFAULT_SETTINGS, ...(d.settings || {}) };
   // People used to be {name: email, ...} with closing days in settings.
   if (!Array.isArray(d.people)) {
@@ -588,8 +605,9 @@ async function loadData() {
   const { meta, data } = await readFile(state.fileId);
   state.owner = meta.owners?.[0] || null;
   const d = normalize(data);
-  if (d.app !== 'budget-crisis' || !Array.isArray(data.purchases)) throw new Error('That file isn\'t a Budget Pal data file.');
+  if (!Array.isArray(data.purchases)) throw new Error('That file isn\'t a Budget Pal data file.');
   useData(d, meta.version);
+  if (meta.name && meta.name !== FILE_NAME && / data\.json$/i.test(meta.name)) renameToCurrent(state.fileId);
   setSync('ok');
 }
 
@@ -948,7 +966,7 @@ function renderReminders() {
   let html = '';
   if (items.length === 1) html = `<ul class="alerts one">${line(items[0])}</ul>`;
   else if (items.length > 1) {
-    const worst = items[0].lvl, open = store.get('bc_alerts_open') ? ' open' : '';
+    const worst = items[0].lvl, open = store.get('bp_alerts_open') ? ' open' : '';
     const counts = ['over', 'due', 'near'].map(l => [l, items.filter(i => i.lvl === l).length]).filter(([, n]) => n)
       .map(([l, n]) => `${n} ${l === 'over' ? 'over' : l === 'due' ? 'transfer' + (n > 1 ? 's' : '') + ' due' : 'close'}`).join(' · ');
     html = `<details class="alerts ${worst}" id="alertsBox"${open}><summary><i></i><span>${items.length} alerts</span><span class="al-sum">${counts}</span></summary><ul>${items.map(line).join('')}</ul></details>`;
@@ -958,11 +976,11 @@ function renderReminders() {
       <button class="btn small" data-import>Import CSV</button></div>`;
   $('#reminders').innerHTML = html;
   $('#reminders').hidden = !html;
-  $('#alertsBox')?.addEventListener('toggle', e => store.set('bc_alerts_open', e.target.open));
+  $('#alertsBox')?.addEventListener('toggle', e => store.set('bp_alerts_open', e.target.open));
 }
 
 function renderOwed() {
-  const owedOpen = store.get('bc_owed_open') || {}; // each person's card: collapsed (name + total) unless opened
+  const owedOpen = store.get('bp_owed_open') || {}; // each person's card: collapsed (name + total) unless opened
   const today = todayISO();
   const whole = n => usd0.format(Math.round(n)); // whole dollars on screen; exact amount on hover and in the transfer dialog
   const cards = names().map(person => {
@@ -1173,7 +1191,7 @@ function chartWho() {
 
 function renderCharts() {
   const box = $('#chartBox'); if (!box || !state.data) return;
-  const kind = store.get('bc_chart') || 'pie';
+  const kind = store.get('bp_chart') || 'pie';
   $('#chartPick').innerHTML = CHARTS.map(([k, l]) => `<button type="button" class="${k === kind ? 'on' : ''}" data-chart="${k}" aria-pressed="${k === kind}">${l}</button>`).join('');
   const c = { pie: chartPie, bars3d: chartBars3d, trend: chartTrend, pace: chartPace, who: chartWho }[kind]();
   const cyc = `${fmtDate(state.cycleStart)} – ${fmtDate(cycleEnd(state.cycleStart))}`;
@@ -1181,7 +1199,7 @@ function renderCharts() {
   $('#chartSub').textContent = kind === 'trend' || kind === 'who' ? `6 cycles to ${fmtDate(cycleEnd(state.cycleStart))}` : cyc;
   box.innerHTML = c.svg || `<div class="empty">${esc(c.note)}</div>`;
   $('#chartNote').textContent = c.svg ? c.note : '';
-  const showTable = !!store.get('bc_chart_table');
+  const showTable = !!store.get('bp_chart_table');
   $('#chartTableBtn').textContent = showTable ? 'Hide table' : 'Show as table';
   $('#chartTable').hidden = !showTable || !c.table.length;
   $('#chartTable').innerHTML = c.table.length ? `<table><thead><tr>${c.table[0].map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${c.table.slice(1).map(r => `<tr>${r.map(v => `<td>${esc(String(v))}</td>`).join('')}</tr>`).join('')}</tbody></table>` : '';
@@ -1743,14 +1761,14 @@ function setSplit(frac, save = true) {
   frac = Math.min(0.7, Math.max(0.28, frac));
   $('.overview').style.setProperty('--split', (frac * 100).toFixed(1) + '%');
   $('#colResizer').setAttribute('aria-valuenow', String(Math.round(frac * 100)));
-  if (save) store.set('bc_split', frac);
+  if (save) store.set('bp_split', frac);
 }
 function wireResizer() {
   const bar = $('#colResizer'), ov = $('.overview'); if (!bar) return;
-  const saved = store.get('bc_split'); if (saved) setSplit(saved, false);
+  const saved = store.get('bp_split'); if (saved) setSplit(saved, false);
   let lastTap = 0;
   bar.addEventListener('pointerdown', e => {
-    if (Date.now() - lastTap < 350) { store.del('bc_split'); ov.style.removeProperty('--split'); lastTap = 0; return; } // double-tap: back to default
+    if (Date.now() - lastTap < 350) { store.del('bp_split'); ov.style.removeProperty('--split'); lastTap = 0; return; } // double-tap: back to default
     lastTap = Date.now();
     e.preventDefault(); bar.setPointerCapture(e.pointerId);
     bar.classList.add('dragging'); document.body.classList.add('resizing');
@@ -1759,7 +1777,7 @@ function wireResizer() {
     const up = ev => {
       bar.removeEventListener('pointermove', move); bar.removeEventListener('pointerup', up); bar.removeEventListener('pointercancel', up);
       bar.classList.remove('dragging'); document.body.classList.remove('resizing');
-      const v = parseFloat(ov.style.getPropertyValue('--split')); if (v) store.set('bc_split', v / 100);
+      const v = parseFloat(ov.style.getPropertyValue('--split')); if (v) store.set('bp_split', v / 100);
     };
     bar.addEventListener('pointermove', move); bar.addEventListener('pointerup', up); bar.addEventListener('pointercancel', up);
   });
@@ -1871,10 +1889,10 @@ function openCalc() { calc.shown = 60; renderCalcHist(); calcShow(); $('#calcDia
 // frozen while the battery is at 20% or lower and not charging (where the phone's browser reports it).
 const ANIM_IDLE_MS = 30000;
 let animIdleTimer = 0, animBattLow = false, animLastWake = 0;
-function animPrefs() { return { idle: store.get('bc_anim_idle') ?? true, batt: store.get('bc_anim_batt') ?? true }; }
+function animPrefs() { return { idle: store.get('bp_anim_idle') ?? true, batt: store.get('bp_anim_batt') ?? true }; }
 function setAnimPaused(on) {
-  const de = document.documentElement, was = de.classList.contains('bcidle');
-  de.classList.toggle('bcidle', on);
+  const de = document.documentElement, was = de.classList.contains('bpidle');
+  de.classList.toggle('bpidle', on);
   if (was && !on) window.bgCheck?.(); // restart the drawn backgrounds (Star Walk, Motherboard)
 }
 function wakeAnim(force) {
@@ -1890,8 +1908,8 @@ function wakeAnim(force) {
 function wirePowerSave() {
   const p = animPrefs();
   $('#animIdle').checked = p.idle; $('#animBatt').checked = p.batt;
-  $('#animIdle').addEventListener('change', e => { store.set('bc_anim_idle', e.target.checked); wakeAnim(true); });
-  $('#animBatt').addEventListener('change', e => { store.set('bc_anim_batt', e.target.checked); wakeAnim(true); });
+  $('#animIdle').addEventListener('change', e => { store.set('bp_anim_idle', e.target.checked); wakeAnim(true); });
+  $('#animBatt').addEventListener('change', e => { store.set('bp_anim_batt', e.target.checked); wakeAnim(true); });
   ['pointerdown', 'keydown', 'wheel', 'touchmove'].forEach(ev => document.addEventListener(ev, () => wakeAnim(), { passive: true, capture: true }));
   document.addEventListener('scroll', () => wakeAnim(), { passive: true, capture: true });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) wakeAnim(true); });
@@ -1962,7 +1980,7 @@ function phoneTextScale() {
   return px / 16;
 }
 const nearestSize = x => TEXT_SIZES.reduce((best, z) => (Math.abs(z - x) < Math.abs(best - x) ? z : best), 1);
-const themeSizes = () => store.get('bc_textsize_by_theme') || {};
+const themeSizes = () => store.get('bp_textsize_by_theme') || {};
 const curTheme = () => window.currentTheme?.() || 'default';
 // Size for the current theme: what you picked for it, otherwise whatever matches the phone.
 function autoTextSize() { return nearestSize(phoneTextScale()); }
@@ -1974,7 +1992,7 @@ function applyTextSize(z, auto = false) {
   z = TEXT_SIZES.includes(z) ? z : 1;
   document.documentElement.style.zoom = z === 1 ? '' : String(z);
   document.documentElement.style.setProperty('--z', String(z));
-  store.set('bc_textsize', z); // lets the next launch start at the right size before the app loads
+  store.set('bp_textsize', z); // lets the next launch start at the right size before the app loads
   $$('.fs-val').forEach(el => (el.textContent = Math.round(z * 100) + '%'));
   $$('.fs-note').forEach(el => (el.textContent = auto ? 'Matches your phone\'s font size. Tap A⁻ / A⁺ to set this theme\'s own size.' : 'Set for this theme. "Match phone" goes back to your phone\'s font size.'));
   const fp = $('#fsPhone'); if (fp) fp.checked = auto;
@@ -1984,31 +2002,31 @@ function applyTextSize(z, auto = false) {
 }
 function stepTextSize(dir) {
   const by = themeSizes();
-  if (dir === 0) { delete by[curTheme()]; store.set('bc_textsize_by_theme', by); return syncTextSize(); }
-  const cur = store.get('bc_textsize') || 1, i = TEXT_SIZES.indexOf(cur);
+  if (dir === 0) { delete by[curTheme()]; store.set('bp_textsize_by_theme', by); return syncTextSize(); }
+  const cur = store.get('bp_textsize') || 1, i = TEXT_SIZES.indexOf(cur);
   const z = TEXT_SIZES[Math.min(TEXT_SIZES.length - 1, Math.max(0, (i < 0 ? 2 : i) + dir))];
-  by[curTheme()] = z; store.set('bc_textsize_by_theme', by);
+  by[curTheme()] = z; store.set('bp_textsize_by_theme', by);
   applyTextSize(z);
 }
 
 // ---------- Layout preferences (this device only) ----------
-function setSwapped(on) { document.body.classList.toggle('swapped', on); store.set('bc_swap', on); }
+function setSwapped(on) { document.body.classList.toggle('swapped', on); store.set('bp_swap', on); }
 function restorePrefs() {
-  document.body.classList.toggle('swapped', !!store.get('bc_swap'));
-  state.showBills = !!store.get('bc_bills');
-  const open = store.get('bc_sections') || {};
+  document.body.classList.toggle('swapped', !!store.get('bp_swap'));
+  state.showBills = !!store.get('bp_bills');
+  const open = store.get('bp_sections') || {};
   $$('details.section').forEach(d => { if (d.dataset.sec in open) d.open = open[d.dataset.sec]; });
 }
 
 function wireUI() {
   restorePrefs();
   // One-time: last update saved 100% for the current theme without being asked; let it follow the phone instead.
-  if (!store.get('bc_ts_v2')) { const by = themeSizes(); for (const k in by) if (by[k] === 1) delete by[k]; store.set('bc_textsize_by_theme', by); store.set('bc_ts_v2', true); }
+  if (!store.get('bp_ts_v2')) { const by = themeSizes(); for (const k in by) if (by[k] === 1) delete by[k]; store.set('bp_textsize_by_theme', by); store.set('bp_ts_v2', true); }
   syncTextSize();
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncTextSize(); }); // phone setting changed?
   $$('[data-fs]').forEach(b => b.addEventListener('click', () => stepTextSize(Number(b.dataset.fs))));
   $$('details.section').forEach(d => d.addEventListener('toggle', () => {
-    const open = store.get('bc_sections') || {}; open[d.dataset.sec] = d.open; store.set('bc_sections', open);
+    const open = store.get('bp_sections') || {}; open[d.dataset.sec] = d.open; store.set('bp_sections', open);
   }));
   $('#swapSides').addEventListener('change', e => setSwapped(e.target.checked));
   // Overview left column and Manage: only one card open at a time (Entries is separate)
@@ -2028,8 +2046,8 @@ function wireUI() {
   $('#themePlain').addEventListener('change', e => { window.setThemePlain(e.target.checked); renderThemes(); });
   $('#catEditForm').addEventListener('submit', saveCatDialog);
   $('#cDate').addEventListener('input', e => (e.target.dataset.touched = '1'));
-  $('#chartPick').addEventListener('click', e => { const b = e.target.closest('[data-chart]'); if (b) { store.set('bc_chart', b.dataset.chart); $('#chartTip').hidden = true; renderCharts(); } });
-  $('#chartTableBtn').addEventListener('click', () => { store.set('bc_chart_table', !store.get('bc_chart_table')); renderCharts(); });
+  $('#chartPick').addEventListener('click', e => { const b = e.target.closest('[data-chart]'); if (b) { store.set('bp_chart', b.dataset.chart); $('#chartTip').hidden = true; renderCharts(); } });
+  $('#chartTableBtn').addEventListener('click', () => { store.set('bp_chart_table', !store.get('bp_chart_table')); renderCharts(); });
   $('#chartBox').addEventListener('pointerover', chartTip);
   $('#chartBox').addEventListener('click', chartTip);
   $('#chartBox').addEventListener('pointerleave', () => ($('#chartTip').hidden = true));
@@ -2051,7 +2069,7 @@ function wireUI() {
   // Owed back: each person's card opens and closes on its own; remembered on this phone.
   $('#owed').addEventListener('toggle', e => {
     const d = e.target; if (!d.matches?.('details[data-owed]')) return;
-    const o = store.get('bc_owed_open') || {}; o[d.dataset.owed] = d.open; store.set('bc_owed_open', o);
+    const o = store.get('bp_owed_open') || {}; o[d.dataset.owed] = d.open; store.set('bp_owed_open', o);
   }, true);
   $('#list').addEventListener('toggle', e => {
     const d = e.target; if (!d.matches?.('details[data-eid]')) return;
@@ -2097,14 +2115,14 @@ function wireUI() {
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#setpop')?.open && !$('dialog[open]:not(#setpop)')) toggleSettings(false); });
   $('#fsPhone').addEventListener('change', e => {
     if (e.target.checked) return stepTextSize(0);
-    const by = themeSizes(); by[curTheme()] = store.get('bc_textsize') || 1; store.set('bc_textsize_by_theme', by); syncTextSize();
+    const by = themeSizes(); by[curTheme()] = store.get('bp_textsize') || 1; store.set('bp_textsize_by_theme', by); syncTextSize();
   });
   $('#themeChange').addEventListener('click', () => {
     toggleSettings(false); renderThemes(); $('#themeDialog').showModal();
     $('#themeGrid [aria-pressed="true"]')?.scrollIntoView({ block: 'nearest' });
   });
   $('#themeSee').addEventListener('change', e => { window.setThemeSee(e.target.checked); renderThemes(); });
-  $('#showBills').addEventListener('change', e => { state.showBills = e.target.checked; store.set('bc_bills', state.showBills); renderEntries(); });
+  $('#showBills').addEventListener('change', e => { state.showBills = e.target.checked; store.set('bp_bills', state.showBills); renderEntries(); });
   $('#addPerson').addEventListener('click', () => openPerson());
   $('#personForm').addEventListener('submit', savePersonForm);
   $('#pDelete').addEventListener('click', removePerson);
